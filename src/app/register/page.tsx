@@ -3,15 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  ShoppingBag,
-  User,
-  Mail,
-  Phone,
-  Lock,
-  MapPin,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import { KITTY_PACKAGES } from "@/lib/packages";
 import { formatNairaFromKobo } from "@/lib/format";
@@ -21,7 +13,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("+234 ");
+  const [phone, setPhone] = useState("");
   const [location, setLocation] = useState("Umuahia, Abia State");
   const [selectedPackageId, setSelectedPackageId] = useState("pkg-daily-standard");
   const [password, setPassword] = useState("");
@@ -64,162 +56,142 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#0a4d2a] px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-md">
-        <Link href="/" className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#d4af37] text-[#0a4d2a]">
-            <ShoppingBag className="h-6 w-6" />
+    <div className="flex min-h-screen items-center justify-center bg-[#FAFAF8] px-4 py-12">
+      <div className="w-full max-w-md">
+        <Link href="/" className="mb-8 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#083D2C] text-xs font-black text-[#E5C158]">
+            GK
           </div>
-          <div>
-            <span className="block text-2xl font-extrabold text-white">
-              Goodluck&apos;s Kitty
-            </span>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#f5d67a]">
-              Save Now, Shop Later
-            </span>
-          </div>
+          <span className="text-base font-bold text-stone-950">
+            Goodluck&apos;s Kitty
+          </span>
         </Link>
 
-        <div className="rounded-2xl border-2 border-[#d4af37]/50 bg-white p-7 shadow-2xl">
-          <h1 className="text-2xl font-extrabold text-[#0a4d2a]">
-            Create your savings account
+        <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
+          <h1 className="text-xl font-bold text-stone-950">
+            Create your account
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Pick your starter foodstuff package and track every Naira live.
+          <p className="mt-1 text-xs text-stone-500">
+            Choose your foodstuff savings plan and start tracking every deposit.
           </p>
 
           {error && (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="mt-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-semibold text-stone-700">
                 Full Name
               </label>
-              <div className="relative mt-1">
-                <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Chioma Okafor"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Email
+                </label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Chioma Okafor"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Phone / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0803 000 0000"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Email Address
-                </label>
-                <div className="relative mt-1">
-                  <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  WhatsApp / Phone
-                </label>
-                <div className="relative mt-1">
-                  <Phone className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0803 000 0000"
-                    className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
-                  />
-                </div>
-              </div>
-            </div>
-
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Location (City / State)
+              <label className="block text-xs font-semibold text-stone-700">
+                Location
               </label>
-              <div className="relative mt-1">
-                <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Umuahia, Abia State"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
-                />
-              </div>
+              <input
+                type="text"
+                required
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Choose Foodstuff Package
+              <label className="block text-xs font-semibold text-stone-700">
+                Starter Foodstuff Plan
               </label>
               <select
                 value={selectedPackageId}
                 onChange={(e) => setSelectedPackageId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm font-medium focus:border-[#083D2C] focus:outline-none"
               >
                 {KITTY_PACKAGES.map((pkg) => (
                   <option key={pkg.id} value={pkg.id}>
                     {pkg.name} ({pkg.frequency === "daily" ? "Daily" : "Weekly"}) —{" "}
-                    {formatNairaFromKobo(pkg.rateKobo)}/{pkg.unitLabel}
+                    {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/
+                    {pkg.unitLabel}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-semibold text-stone-700">
                 Password
               </label>
-              <div className="relative mt-1">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-[#0a4d2a] focus:outline-none"
-                />
-              </div>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+              />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a4d2a] py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-900 disabled:opacity-60 transition cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-2.5 text-sm font-semibold text-white hover:bg-[#063022] transition cursor-pointer"
             >
-              {loading ? "Creating account..." : "Create Account & Go to Dashboard"}
+              {loading ? "Creating account..." : "Create account"}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
-
-          <p className="mt-5 text-center text-sm text-slate-600">
-            Already have an account?{" "}
-            <Link
-              href="/login"
-              className="font-bold text-[#0a4d2a] hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
         </div>
+
+        <p className="mt-5 text-center text-xs text-stone-500">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-[#083D2C] hover:underline"
+          >
+            Sign in
+          </Link>
+        </p>
       </div>
     </div>
   );

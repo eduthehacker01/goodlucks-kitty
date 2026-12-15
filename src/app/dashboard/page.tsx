@@ -4,21 +4,18 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
+  ArrowUpRight,
+  Check,
   CheckCircle2,
   Copy,
-  CreditCard,
   FileText,
   Gift,
-  LayoutDashboard,
+  Home,
   Loader2,
   LogOut,
-  PlusCircle,
+  Plus,
   Receipt,
-  ShieldAlert,
-  ShoppingBag,
-  TrendingUp,
-  UserCheck,
+  Settings,
   Wallet,
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
@@ -51,6 +48,7 @@ export default function MemberDashboardPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MemberTab>("overview");
   const [toast, setToast] = useState("");
+  const [copiedAcct, setCopiedAcct] = useState(false);
   const [payingTarget, setPayingTarget] = useState<{
     sub: MemberSubscription;
     pkg: KittyPackage;
@@ -93,7 +91,6 @@ export default function MemberDashboardPage() {
     [currentUser, state.kittyPayments]
   );
 
-  // Money Tracker KPIs
   const totalSavedKobo = useMemo(
     () => mySubscriptions.reduce((sum, s) => sum + s.total_paid_kobo, 0),
     [mySubscriptions]
@@ -114,52 +111,51 @@ export default function MemberDashboardPage() {
       ? Math.min(100, Math.round((totalSavedKobo / totalTargetKobo) * 100))
       : 0;
 
-  const pendingPaymentsKobo = useMemo(
-    () =>
-      myPayments
-        .filter((p) => p.status === "pending")
-        .reduce((sum, p) => sum + p.amount_kobo, 0),
-    [myPayments]
-  );
-
   if (!isHydrated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f5e9]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0a4d2a]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF8]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#083D2C]" />
       </div>
     );
   }
 
   if (!currentUser) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0a4d2a] p-6 text-center text-white">
-        <ShoppingBag className="h-12 w-12 text-[#f5d67a]" />
-        <h1 className="mt-4 text-2xl font-extrabold">
-          Log in to Track Your Goodluck&apos;s Kitty Savings
-        </h1>
-        <p className="mt-2 max-w-md text-sm text-emerald-100">
-          Sign in to see your exact Naira balance, foodstuff package progress,
-          and payment receipts.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link
-            href="/login"
-            className="rounded-xl bg-[#d4af37] px-5 py-2.5 text-sm font-extrabold text-[#0a4d2a]"
-          >
-            Login to Account
-          </Link>
-          <button
-            onClick={() => switchDemoRole("member")}
-            className="rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/20 cursor-pointer"
-          >
-            Enter Demo Member (Chinedu)
-          </button>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAF8] p-6 text-center">
+        <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#083D2C] text-sm font-black text-[#E5C158]">
+            GK
+          </div>
+          <h1 className="mt-4 text-xl font-bold text-stone-950">
+            Sign in to Goodluck&apos;s Kitty
+          </h1>
+          <p className="mt-2 text-sm text-stone-500">
+            Track your savings balance, active foodstuff plans, and payment receipts.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Link
+              href="/login"
+              className="rounded-lg bg-[#083D2C] py-2.5 text-sm font-semibold text-white hover:bg-[#063022]"
+            >
+              Sign in
+            </Link>
+            <button
+              onClick={() => switchDemoRole("member")}
+              className="rounded-lg border border-stone-200 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+            >
+              Preview Member Account
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   const referralsCount = currentUser.referrals_count || 0;
+  const firstSub = mySubscriptions[0];
+  const firstPkg = firstSub
+    ? KITTY_PACKAGES.find((p) => p.id === firstSub.package_id)
+    : null;
 
   const handleGenerateVa = async () => {
     setProvisioningVa(true);
@@ -225,664 +221,696 @@ export default function MemberDashboardPage() {
       id_type: kycIdType,
       id_number: kycIdNumber || "NIN-VERIFIED",
     });
-    showToast("KYC & Bank Profile submitted for Admin review!");
+    showToast("Bank & ID details submitted for review.");
   };
 
+  const navItems: { id: MemberTab; label: string; icon: typeof Home }[] = [
+    { id: "overview", label: "Overview", icon: Home },
+    { id: "packages", label: "Foodstuff Plans", icon: Plus },
+    { id: "payments", label: "Transactions", icon: Receipt },
+    { id: "kyc", label: "Profile & Bank", icon: Settings },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#f7f5e9] text-slate-900">
-      {/* Top Portal Header */}
-      <header className="sticky top-0 z-30 border-b border-emerald-900/15 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0a4d2a] text-[#f5d67a]">
-                <ShoppingBag className="h-5 w-5" />
-              </div>
-              <span className="text-lg font-extrabold text-[#0a4d2a]">
+    <div className="flex min-h-screen bg-[#FAFAF8] text-stone-900">
+      {/* DESKTOP SIDEBAR (PiggyVest / Paystack clean style) */}
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-stone-200 bg-white p-5 lg:flex">
+        <div>
+          <Link href="/" className="flex items-center gap-2.5 px-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#083D2C] text-xs font-black text-[#E5C158]">
+              GK
+            </div>
+            <div className="leading-tight">
+              <span className="block text-sm font-bold text-stone-950">
                 Goodluck&apos;s Kitty
               </span>
-            </Link>
-            <span className="hidden rounded-full bg-[#e8f0d8] px-2.5 py-0.5 text-xs font-bold text-[#0a4d2a] sm:inline-block">
-              Member Money Tracker
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => {
-                switchDemoRole("admin");
-                router.push("/admin");
-              }}
-              className="hidden items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 sm:inline-flex cursor-pointer"
-            >
-              <ShieldAlert className="h-3.5 w-3.5 text-[#f5d67a]" />
-              Admin Portal
-            </button>
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-bold text-slate-900">
-                {currentUser.full_name}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {currentUser.location || "Umuahia, Abia State"}
-              </p>
+              <span className="block text-[11px] text-stone-500">
+                Member Account
+              </span>
             </div>
-            <button
-              onClick={async () => {
-                await logout();
-                router.push("/");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Logout
-            </button>
-          </div>
+          </Link>
+
+          <nav className="mt-8 space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-semibold transition cursor-pointer ${
+                  activeTab === item.id
+                    ? "bg-[#083D2C]/8 text-[#083D2C]"
+                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                }`}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        {/* Member Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
-          {[
-            { id: "overview" as MemberTab, label: "My Money Dashboard", icon: LayoutDashboard },
-            { id: "packages" as MemberTab, label: "Add Foodstuff Package", icon: PlusCircle },
-            { id: "payments" as MemberTab, label: `Payment History (${myPayments.length})`, icon: Receipt },
-            { id: "kyc" as MemberTab, label: "Profile & Bank KYC", icon: UserCheck },
-          ].map((t) => (
+        <div className="space-y-2 border-t border-stone-100 pt-4">
+          <div className="px-2">
+            <p className="truncate text-xs font-bold text-stone-900">
+              {currentUser.full_name}
+            </p>
+            <p className="truncate text-[11px] text-stone-500">
+              {currentUser.email}
+            </p>
+          </div>
+          <button
+            onClick={async () => {
+              await logout();
+              router.push("/");
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Log out
+          </button>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* Mobile Header */}
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3 lg:hidden">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#083D2C] text-xs font-black text-[#E5C158]">
+              GK
+            </div>
+            <span className="text-sm font-bold text-stone-950">
+              Goodluck&apos;s Kitty
+            </span>
+          </Link>
+          <button
+            onClick={async () => {
+              await logout();
+              router.push("/");
+            }}
+            className="text-xs font-semibold text-stone-600"
+          >
+            Log out
+          </button>
+        </header>
+
+        {/* Mobile Nav Bar */}
+        <div className="flex border-b border-stone-200 bg-white px-2 lg:hidden overflow-x-auto">
+          {navItems.map((item) => (
             <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition cursor-pointer ${
-                activeTab === t.id
-                  ? "border-[#0a4d2a] text-[#0a4d2a]"
-                  : "border-transparent text-slate-500 hover:text-slate-900"
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-semibold ${
+                activeTab === item.id
+                  ? "border-[#083D2C] text-[#083D2C]"
+                  : "border-transparent text-stone-500"
               }`}
             >
-              <t.icon className="h-4 w-4" />
-              {t.label}
+              {item.label}
             </button>
           ))}
         </div>
-      </header>
 
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-[#0a4d2a] px-4 py-3 text-sm font-bold text-white shadow-xl border border-[#d4af37]">
-          <CheckCircle2 className="h-4 w-4 text-[#f5d67a]" />
-          {toast}
-        </div>
-      )}
+        {toast && (
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-3 text-xs font-semibold text-white shadow-lg">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            {toast}
+          </div>
+        )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* ==================== TAB 1: PERSONAL MONEY TRACKER ==================== */}
-        {activeTab === "overview" && (
-          <div className="space-y-6">
-            {/* 4 Money KPI Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border-2 border-[#d4af37]/60 bg-[#0a4d2a] p-5 text-white shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#f5d67a]">
-                    Total Money Saved
-                  </span>
-                  <Wallet className="h-5 w-5 text-[#f5d67a]" />
+        <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
+          {/* ==================== OVERVIEW ==================== */}
+          {activeTab === "overview" && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-stone-500">
+                    Welcome back,
+                  </p>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-stone-950">
+                    {currentUser.full_name}
+                  </h1>
                 </div>
-                <p className="mt-3 text-3xl font-black text-white">
-                  {formatNairaFromKobo(totalSavedKobo)}
-                </p>
-                <p className="mt-1 text-xs text-emerald-200">
-                  Across {mySubscriptions.length} active foodstuff plan(s)
-                </p>
+                {firstSub && firstPkg && (
+                  <button
+                    onClick={() =>
+                      setPayingTarget({ sub: firstSub, pkg: firstPkg })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#063022] transition cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" /> Make a deposit
+                  </button>
+                )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Total Package Target
-                  </span>
-                  <TrendingUp className="h-5 w-5 text-[#0a4d2a]" />
-                </div>
-                <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                  {formatNairaFromKobo(totalTargetKobo)}
-                </p>
-                <p className="mt-1 text-xs font-semibold text-emerald-700">
-                  {overallProgressPct}% of total goal reached
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Remaining Balance
-                  </span>
-                  <CreditCard className="h-5 w-5 text-amber-600" />
-                </div>
-                <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                  {formatNairaFromKobo(remainingTargetKobo)}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {pendingPaymentsKobo > 0
-                    ? `${formatNairaFromKobo(pendingPaymentsKobo)} pending admin approval`
-                    : "All submitted transfers confirmed"}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Referral Rice Bonus
-                  </span>
-                  <Gift className="h-5 w-5 text-[#d4af37]" />
-                </div>
-                <p className="mt-3 text-2xl font-extrabold text-[#0a4d2a]">
-                  {referralsCount} Referrals
-                </p>
-                <p className="mt-1 text-xs font-semibold text-amber-700">
-                  {referralsCount >= 10
-                    ? "Unlocked: Extra 10kg Bag of Rice!"
-                    : referralsCount >= 5
-                    ? "Unlocked: Extra 5kg Bag of Rice!"
-                    : `${5 - referralsCount} more for Extra 5kg Rice`}
-                </p>
-              </div>
-            </div>
-
-            {/* Virtual Account + Referral Code Banner */}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="rounded-2xl bg-slate-900 p-5 text-white lg:col-span-2">
-                <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* HERO WALLET CARD (Single focused fintech card, not 4 cluttered boxes) */}
+              <div className="rounded-2xl bg-[#083D2C] p-6 text-white sm:p-8">
+                <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#f5d67a]">
-                      <Building2 className="h-4 w-4" /> Dedicated Bank Transfer Account
-                    </span>
+                    <p className="text-xs font-medium text-emerald-200/80">
+                      Total Foodstuff Savings Balance
+                    </p>
+                    <p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
+                      {formatNairaFromKobo(totalSavedKobo)}
+                    </p>
+                    <p className="mt-2 text-xs text-emerald-100/80 tabular-nums">
+                      Target: {formatNairaFromKobo(totalTargetKobo)} · Remaining:{" "}
+                      {formatNairaFromKobo(remainingTargetKobo)} ({overallProgressPct}% saved)
+                    </p>
+                  </div>
+
+                  {/* Embedded Virtual Account Strip */}
+                  <div className="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+                    <p className="text-[11px] font-medium text-emerald-200/80">
+                      Direct Transfer Account
+                    </p>
                     {currentUser.virtual_account_number ? (
-                      <>
-                        <p className="mt-1.5 font-mono text-2xl font-extrabold">
+                      <div className="mt-1 flex items-center gap-2.5">
+                        <span className="font-mono text-base font-bold tracking-wider text-white">
                           {currentUser.virtual_account_number}
-                        </p>
-                        <p className="text-xs text-slate-300">
-                          {currentUser.virtual_account_bank} •{" "}
-                          <strong>GOODLUCKS KITTY / {currentUser.full_name.toUpperCase()}</strong>
-                        </p>
-                      </>
+                        </span>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard?.writeText(
+                              currentUser.virtual_account_number || ""
+                            );
+                            setCopiedAcct(true);
+                            setTimeout(() => setCopiedAcct(false), 1800);
+                          }}
+                          className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
+                          title="Copy account number"
+                        >
+                          {copiedAcct ? (
+                            <Check className="h-3.5 w-3.5 text-[#E5C158]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
                     ) : (
-                      <p className="mt-2 text-xs text-slate-300">
-                        Generate your personal Wema Bank account number for instant savings deposits.
+                      <button
+                        onClick={handleGenerateVa}
+                        disabled={provisioningVa}
+                        className="mt-1 text-xs font-semibold text-[#E5C158] underline cursor-pointer"
+                      >
+                        {provisioningVa ? "Generating..." : "Generate Wema account"}
+                      </button>
+                    )}
+                    {currentUser.virtual_account_bank && (
+                      <p className="mt-0.5 text-[10px] text-emerald-100/70">
+                        {currentUser.virtual_account_bank}
                       </p>
                     )}
                   </div>
-                  {!currentUser.virtual_account_number && (
+                </div>
+
+                {/* Subtle Overall Progress Bar */}
+                <div className="mt-6 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div
+                    className="h-full rounded-full bg-[#E5C158] transition-all"
+                    style={{ width: `${overallProgressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* TWO-COLUMN CONTENT: ACTIVE PLANS + RECENT ACTIVITY */}
+              <div className="grid gap-8 lg:grid-cols-12">
+                <div className="space-y-4 lg:col-span-7">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-stone-900">
+                      Your Active Plans ({mySubscriptions.length})
+                    </h2>
                     <button
-                      onClick={handleGenerateVa}
-                      disabled={provisioningVa}
-                      className="rounded-xl bg-[#d4af37] px-4 py-2 text-xs font-extrabold text-[#0a4d2a] cursor-pointer"
+                      onClick={() => setActiveTab("packages")}
+                      className="text-xs font-semibold text-[#083D2C] hover:underline cursor-pointer"
                     >
-                      {provisioningVa ? "Generating..." : "Generate Account"}
+                      + Add plan
                     </button>
-                  )}
-                </div>
-              </div>
+                  </div>
 
-              <div className="rounded-2xl border border-[#d4af37]/50 bg-white p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Your Referral Code
-                </p>
-                <div className="mt-2 flex items-center justify-between rounded-xl bg-[#f7f5e9] px-3.5 py-2.5">
-                  <span className="font-mono text-base font-extrabold text-[#0a4d2a]">
-                    {currentUser.referral_code || "GLK-SAVER"}
-                  </span>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard?.writeText(
-                        currentUser.referral_code || "GLK-SAVER"
-                      );
-                      showToast("Referral code copied!");
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#0a4d2a] hover:underline cursor-pointer"
-                  >
-                    <Copy className="h-3.5 w-3.5" /> Copy
-                  </button>
-                </div>
-                <p className="mt-2 text-[11px] text-slate-500">
-                  Refer 5 = Extra 5kg Rice • Refer 10 = Extra 10kg Rice
-                </p>
-              </div>
-            </div>
-
-            {/* Active Foodstuff Subscriptions */}
-            <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-[#0a4d2a]">
-                  My Active Foodstuff Savings Plans ({mySubscriptions.length})
-                </h2>
-                <button
-                  onClick={() => setActiveTab("packages")}
-                  className="text-xs font-bold text-[#0a4d2a] hover:underline cursor-pointer"
-                >
-                  + Add Another Package
-                </button>
-              </div>
-
-              {mySubscriptions.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-                  <p className="text-sm font-bold text-slate-700">
-                    You haven&apos;t joined a foodstuff package yet.
-                  </p>
-                  <button
-                    onClick={() => setActiveTab("packages")}
-                    className="mt-3 rounded-xl bg-[#0a4d2a] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
-                  >
-                    Choose a Daily or Weekly Package
-                  </button>
-                </div>
-              ) : (
-                <div className="grid gap-5 md:grid-cols-2">
-                  {mySubscriptions.map((sub) => {
-                    const pkg = KITTY_PACKAGES.find(
-                      (p) => p.id === sub.package_id
-                    );
-                    if (!pkg) return null;
-                    const pct = Math.min(
-                      100,
-                      Math.round((sub.total_paid_kobo / pkg.totalTargetKobo) * 100)
-                    );
-                    const remaining = Math.max(
-                      0,
-                      pkg.totalTargetKobo - sub.total_paid_kobo
-                    );
-
-                    return (
-                      <div
-                        key={sub.id}
-                        className="rounded-2xl border-2 border-[#d4af37]/60 bg-white p-6 shadow-sm"
+                  {mySubscriptions.length === 0 ? (
+                    <div className="rounded-xl border border-stone-200 bg-white p-8 text-center">
+                      <Wallet className="mx-auto h-7 w-7 text-stone-300" />
+                      <p className="mt-2 text-sm font-semibold text-stone-700">
+                        No active foodstuff plan yet
+                      </p>
+                      <button
+                        onClick={() => setActiveTab("packages")}
+                        className="mt-3 rounded-lg bg-[#083D2C] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <span className="rounded-full bg-[#e8f0d8] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#0a4d2a]">
-                              {pkg.frequency === "daily" ? "Daily • 2027 Annual" : "Weekly • 52 Weeks"}
-                            </span>
-                            <h3 className="mt-1.5 text-xl font-extrabold text-[#0a4d2a]">
-                              {pkg.name}
-                            </h3>
-                            <p className="text-xs text-slate-500">
-                              {formatNairaFromKobo(pkg.rateKobo)} / {pkg.unitLabel} • Started {formatDateShort(sub.start_date)}
-                            </p>
+                        Browse packages
+                      </button>
+                    </div>
+                  ) : (
+                    mySubscriptions.map((sub) => {
+                      const pkg = KITTY_PACKAGES.find(
+                        (p) => p.id === sub.package_id
+                      );
+                      if (!pkg) return null;
+                      const pct = Math.min(
+                        100,
+                        Math.round(
+                          (sub.total_paid_kobo / pkg.totalTargetKobo) * 100
+                        )
+                      );
+                      return (
+                        <div
+                          key={sub.id}
+                          className="rounded-xl border border-stone-200 bg-white p-5"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div>
+                              <span className="text-[11px] font-semibold text-stone-500">
+                                {pkg.cycleLabel} · Started{" "}
+                                {formatDateShort(sub.start_date)}
+                              </span>
+                              <h3 className="mt-0.5 text-base font-bold text-stone-950">
+                                {pkg.name}
+                              </h3>
+                              <p className="text-xs text-stone-500 tabular-nums">
+                                {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")} /{" "}
+                                {pkg.unitLabel}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => setPayingTarget({ sub, pkg })}
+                              className="rounded-lg bg-[#083D2C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
+                            >
+                              Pay
+                            </button>
                           </div>
-                          <button
-                            onClick={() => setPayingTarget({ sub, pkg })}
-                            className="rounded-xl bg-[#0a4d2a] px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900 cursor-pointer"
-                          >
-                            Pay Now
-                          </button>
-                        </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#f7f5e9] p-3.5 text-xs">
-                          <div>
-                            <span className="text-slate-500">Amount Paid</span>
-                            <p className="mt-0.5 text-base font-extrabold text-[#0a4d2a]">
+                          <div className="mt-4 flex items-baseline justify-between text-xs tabular-nums">
+                            <span className="font-bold text-stone-900">
                               {formatNairaFromKobo(sub.total_paid_kobo)}
-                            </p>
-                          </div>
-                          <div>
-                            <span className="text-slate-500">Balance Left</span>
-                            <p className="mt-0.5 text-base font-extrabold text-slate-900">
-                              {formatNairaFromKobo(remaining)}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-3.5">
-                          <div className="flex justify-between text-xs font-bold text-slate-600">
-                            <span>
-                              {sub.units_paid} / {pkg.durationUnits} {pkg.unitLabel}s paid
                             </span>
-                            <span className="text-[#0a4d2a]">{pct}%</span>
+                            <span className="text-stone-500">
+                              {sub.units_paid} / {pkg.durationUnits} {pkg.unitLabel}s ({pct}%)
+                            </span>
                           </div>
-                          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
                             <div
-                              className="h-full rounded-full bg-[#0a4d2a] transition-all"
+                              className="h-full rounded-full bg-[#083D2C]"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                        </div>
 
-                        <div className="mt-4 border-t border-slate-100 pt-3">
-                          <p className="text-[11px] font-bold uppercase text-slate-400">
-                            Foodstuff Items Included
-                          </p>
-                          <p className="mt-1 text-xs text-slate-600">
-                            {pkg.items.join(" • ")}
+                          <p className="mt-3 text-[12px] text-stone-500">
+                            {pkg.items.join(" · ")}
                           </p>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* ==================== TAB 2: ADD FOODSTUFF PACKAGE ==================== */}
-        {activeTab === "packages" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-lg font-extrabold text-[#0a4d2a]">
-                Enroll in a Goodluck&apos;s Kitty Foodstuff Package
-              </h2>
-              <p className="text-xs text-slate-600">
-                You can run multiple Daily and Weekly packages simultaneously and track every Naira here.
-              </p>
-            </div>
+                {/* RIGHT COLUMN: RECENT TRANSACTIONS + REFERRAL RICE TRACKER */}
+                <div className="space-y-6 lg:col-span-5">
+                  {/* Referral Bonus Strip */}
+                  <div className="rounded-xl border border-stone-200 bg-white p-5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
+                        <Gift className="h-4 w-4 text-[#B48A2C]" /> Referral Rice Bonus
+                      </span>
+                      <span className="text-xs font-bold text-[#083D2C]">
+                        {referralsCount} / 10
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-stone-500">
+                      {referralsCount >= 10
+                        ? "Unlocked: Extra 10kg Bag of Rice"
+                        : referralsCount >= 5
+                        ? "Unlocked: Extra 5kg Bag of Rice (refer 5 more for 10kg)"
+                        : `Refer ${5 - referralsCount} more friends for an Extra 5kg Bag of Rice`}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
+                      <span className="font-mono font-bold text-stone-800">
+                        {currentUser.referral_code || "GLK-SAVER"}
+                      </span>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard?.writeText(
+                            currentUser.referral_code || "GLK-SAVER"
+                          );
+                          showToast("Referral code copied");
+                        }}
+                        className="font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                      >
+                        Copy code
+                      </button>
+                    </div>
+                  </div>
 
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {KITTY_PACKAGES.map((pkg) => {
-                const enrolled = mySubscriptions.some(
-                  (s) => s.package_id === pkg.id && s.status === "active"
-                );
-                return (
-                  <div
-                    key={pkg.id}
-                    className="flex flex-col justify-between rounded-2xl border-2 border-[#d4af37]/60 bg-white p-5 shadow-sm"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-[#e8f0d8] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#0a4d2a]">
-                          {pkg.cycleLabel}
-                        </span>
-                        {pkg.badge && (
-                          <span className="rounded-full bg-[#f5d67a] px-2 py-0.5 text-[10px] font-extrabold text-[#0a4d2a]">
-                            {pkg.badge}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-2 text-lg font-extrabold text-[#0a4d2a]">
-                        {pkg.name}
-                      </h3>
-                      <p className="mt-1 text-xl font-black text-slate-900">
-                        {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}
-                        <span className="text-xs font-semibold text-slate-500">
-                          {" "}
-                          / {pkg.unitLabel}
-                        </span>
-                      </p>
-                      <p className="text-xs font-bold text-amber-700">
-                        Total: {formatNairaFromKobo(pkg.totalTargetKobo)}
-                      </p>
-
-                      <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                        {pkg.items.map((item) => (
-                          <li key={item} className="flex items-start gap-1.5">
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
+                  {/* Recent Activity */}
+                  <div className="rounded-xl border border-stone-200 bg-white p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-stone-900">
+                        Recent Deposits
+                      </h2>
+                      <button
+                        onClick={() => setActiveTab("payments")}
+                        className="text-xs font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                      >
+                        View all
+                      </button>
                     </div>
 
-                    <button
-                      disabled={enrolled}
-                      onClick={() => {
-                        const res = enrollInPackage(pkg.id);
-                        if (!res.ok) {
-                          showToast(res.error || "Could not enroll.");
-                        } else {
-                          showToast(`Enrolled in ${pkg.name}!`);
-                          setActiveTab("overview");
-                        }
-                      }}
-                      className={`mt-5 w-full rounded-xl py-2.5 text-xs font-bold transition ${
-                        enrolled
-                          ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                          : "bg-[#0a4d2a] text-white hover:bg-emerald-900 cursor-pointer"
-                      }`}
-                    >
-                      {enrolled ? "Already Enrolled ✓" : `Start ${pkg.name} Plan`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ==================== TAB 3: PAYMENT HISTORY & DIGITAL RECEIPTS ==================== */}
-        {activeTab === "payments" && (
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="border-b border-slate-200 p-5">
-              <h2 className="text-base font-extrabold text-[#0a4d2a]">
-                My Payment History &amp; Digital Receipts
-              </h2>
-              <p className="text-xs text-slate-500">
-                Every Naira you have paid into Goodluck&apos;s Kitty with downloadable receipts.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Date</th>
-                    <th className="px-5 py-3">Package</th>
-                    <th className="px-5 py-3">Reference</th>
-                    <th className="px-5 py-3">Amount (₦)</th>
-                    <th className="px-5 py-3">Method</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Receipt</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {myPayments.map((p) => {
-                    const pkg = KITTY_PACKAGES.find((x) => x.id === p.package_id);
-                    return (
-                      <tr key={p.id} className="hover:bg-slate-50">
-                        <td className="px-5 py-3.5 text-xs text-slate-600">
-                          {formatDateTime(p.paid_at)}
-                        </td>
-                        <td className="px-5 py-3.5 font-bold text-slate-900">
-                          {pkg?.name || "Package"}{" "}
-                          <span className="text-xs font-normal text-slate-500">
-                            ({p.units_covered} {pkg?.unitLabel}
-                            {p.units_covered > 1 ? "s" : ""})
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 font-mono text-xs text-slate-600">
-                          {p.transaction_ref}
-                        </td>
-                        <td className="px-5 py-3.5 font-extrabold text-[#0a4d2a]">
-                          {formatNairaFromKobo(p.amount_kobo)}
-                        </td>
-                        <td className="px-5 py-3.5 text-xs uppercase text-slate-600">
-                          {p.payment_method.replace("_", " ")}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                              p.status === "success"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
+                    <div className="mt-3 divide-y divide-stone-100">
+                      {myPayments.slice(0, 4).map((p) => {
+                        const pkg = KITTY_PACKAGES.find(
+                          (x) => x.id === p.package_id
+                        );
+                        return (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between py-3 text-xs"
                           >
-                            {p.status === "success" ? "Confirmed" : "Pending Admin"}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          {p.status === "success" && (
-                            <button
-                              onClick={() =>
-                                setActiveReceipt({
-                                  receiptNumber: p.receipt_number,
-                                  transactionRef: p.transaction_ref,
-                                  memberName: currentUser.full_name,
-                                  memberEmail: currentUser.email,
-                                  circleName: `Goodluck's Kitty — ${pkg?.name || "Savings"}`,
-                                  roundNumber: p.units_covered,
-                                  amountKobo: p.amount_kobo,
-                                  penaltyKobo: 0,
-                                  channel: p.payment_method,
-                                  paidAt: p.paid_at,
-                                  type: "contribution",
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-[#0a4d2a] hover:bg-emerald-50 cursor-pointer"
-                            >
-                              <FileText className="h-3.5 w-3.5" /> Receipt
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {myPayments.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="px-5 py-8 text-center text-xs text-slate-500"
-                      >
-                        No payments recorded yet. Click &quot;Pay Now&quot; on your dashboard to make your first deposit!
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                            <div>
+                              <p className="font-semibold text-stone-900">
+                                {pkg?.name || "Savings"} ({p.units_covered}{" "}
+                                {pkg?.unitLabel}s)
+                              </p>
+                              <p className="text-[11px] text-stone-400">
+                                {formatDateShort(p.paid_at)} ·{" "}
+                                {p.status === "success" ? "Confirmed" : "Pending"}
+                              </p>
+                            </div>
+                            <span className="font-bold text-[#083D2C] tabular-nums">
+                              +{formatNairaFromKobo(p.amount_kobo)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      {myPayments.length === 0 && (
+                        <p className="py-6 text-center text-xs text-stone-400">
+                          No deposits yet.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ==================== TAB 4: PROFILE & BANK KYC ==================== */}
-        {activeTab === "kyc" && (
-          <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          {/* ==================== ADD PACKAGE ==================== */}
+          {activeTab === "packages" && (
+            <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-extrabold text-[#0a4d2a]">
-                  Profile &amp; Bank Verification (KYC)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Keep your Nigerian bank (10-digit NUBAN) and ID verified for smooth withdrawals or refunds.
+                <h1 className="text-xl font-extrabold text-stone-950">
+                  Foodstuff Savings Plans
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Enroll in any Daily (2027 Annual) or Weekly (52 Weeks) package.
                 </p>
               </div>
-              <span className="rounded-full bg-[#e8f0d8] px-3 py-1 text-xs font-bold uppercase text-[#0a4d2a]">
-                {currentUser.kyc_status}
-              </span>
-            </div>
 
-            <form onSubmit={handleSubmitKyc} className="mt-5 space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {KITTY_PACKAGES.map((pkg) => {
+                  const enrolled = mySubscriptions.some(
+                    (s) => s.package_id === pkg.id && s.status === "active"
+                  );
+                  return (
+                    <div
+                      key={pkg.id}
+                      className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5"
+                    >
+                      <div>
+                        <span className="text-[11px] font-semibold text-stone-500">
+                          {pkg.cycleLabel}
+                        </span>
+                        <h3 className="mt-1 text-base font-bold text-stone-950">
+                          {pkg.name}
+                        </h3>
+                        <p className="mt-2 text-2xl font-extrabold text-stone-950 tabular-nums">
+                          {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}
+                          <span className="text-xs font-medium text-stone-500">
+                            /{pkg.unitLabel}
+                          </span>
+                        </p>
+                        <p className="text-xs text-stone-500 tabular-nums">
+                          Total: {formatNairaFromKobo(pkg.totalTargetKobo)}
+                        </p>
+                        <ul className="mt-4 space-y-1.5 border-t border-stone-100 pt-3 text-xs text-stone-600">
+                          {pkg.items.map((item) => (
+                            <li key={item} className="flex items-start gap-1.5">
+                              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#083D2C]" />
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <button
+                        disabled={enrolled}
+                        onClick={() => {
+                          const res = enrollInPackage(pkg.id);
+                          if (!res.ok) showToast(res.error || "Could not enroll.");
+                          else {
+                            showToast(`Enrolled in ${pkg.name}`);
+                            setActiveTab("overview");
+                          }
+                        }}
+                        className={`mt-5 w-full rounded-lg py-2.5 text-xs font-semibold transition ${
+                          enrolled
+                            ? "bg-stone-100 text-stone-400 cursor-not-allowed"
+                            : "bg-[#083D2C] text-white hover:bg-[#063022] cursor-pointer"
+                        }`}
+                      >
+                        {enrolled ? "Active plan" : `Start ${pkg.name}`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== TRANSACTIONS ==================== */}
+          {activeTab === "payments" && (
+            <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+              <div className="border-b border-stone-200 px-5 py-4">
+                <h1 className="text-base font-bold text-stone-950">
+                  Transaction History
+                </h1>
+                <p className="text-xs text-stone-500">
+                  All deposits and downloadable digital receipts.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-stone-50 text-stone-500">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold">Date</th>
+                      <th className="px-5 py-3 font-semibold">Package</th>
+                      <th className="px-5 py-3 font-semibold">Reference</th>
+                      <th className="px-5 py-3 font-semibold">Amount</th>
+                      <th className="px-5 py-3 font-semibold">Status</th>
+                      <th className="px-5 py-3 text-right font-semibold">Receipt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {myPayments.map((p) => {
+                      const pkg = KITTY_PACKAGES.find(
+                        (x) => x.id === p.package_id
+                      );
+                      return (
+                        <tr key={p.id} className="hover:bg-stone-50/60">
+                          <td className="px-5 py-3.5 text-stone-500 whitespace-nowrap">
+                            {formatDateTime(p.paid_at)}
+                          </td>
+                          <td className="px-5 py-3.5 font-semibold text-stone-900">
+                            {pkg?.name} ({p.units_covered} {pkg?.unitLabel}s)
+                          </td>
+                          <td className="px-5 py-3.5 font-mono text-stone-500">
+                            {p.transaction_ref}
+                          </td>
+                          <td className="px-5 py-3.5 font-bold text-stone-950 tabular-nums">
+                            {formatNairaFromKobo(p.amount_kobo)}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                p.status === "success"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {p.status === "success" ? "Confirmed" : "Pending"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            {p.status === "success" && (
+                              <button
+                                onClick={() =>
+                                  setActiveReceipt({
+                                    receiptNumber: p.receipt_number,
+                                    transactionRef: p.transaction_ref,
+                                    memberName: currentUser.full_name,
+                                    memberEmail: currentUser.email,
+                                    circleName: `Goodluck's Kitty — ${pkg?.name}`,
+                                    roundNumber: p.units_covered,
+                                    amountKobo: p.amount_kobo,
+                                    penaltyKobo: 0,
+                                    channel: p.payment_method,
+                                    paidAt: p.paid_at,
+                                    type: "contribution",
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5" /> Receipt
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== PROFILE & BANK KYC ==================== */}
+          {activeTab === "kyc" && (
+            <div className="max-w-xl rounded-xl border border-stone-200 bg-white p-6">
+              <div className="flex items-center justify-between border-b border-stone-100 pb-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={kycFullName}
-                    onChange={(e) => setKycFullName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                  />
+                  <h1 className="text-base font-bold text-stone-950">
+                    Profile &amp; Bank Details
+                  </h1>
+                  <p className="text-xs text-stone-500">
+                    10-digit Nigerian NUBAN and identity verification.
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    Phone / WhatsApp
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={kycPhone}
-                    onChange={(e) => setKycPhone(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                  />
-                </div>
+                <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold uppercase text-stone-700">
+                  {currentUser.kyc_status}
+                </span>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    Nigerian Bank
-                  </label>
-                  <select
-                    value={kycBankCode}
-                    onChange={(e) => setKycBankCode(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                  >
-                    {NIGERIAN_BANKS.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    10-Digit NUBAN Account Number
-                  </label>
-                  <div className="mt-1 flex gap-2">
+              <form onSubmit={handleSubmitKyc} className="mt-5 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Full Name
+                    </label>
                     <input
                       type="text"
-                      maxLength={10}
                       required
-                      value={kycNuban}
-                      onChange={(e) =>
-                        setKycNuban(e.target.value.replace(/\D/g, "").slice(0, 10))
-                      }
-                      placeholder="0123456789"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm"
+                      value={kycFullName}
+                      onChange={(e) => setKycFullName(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                     />
-                    <button
-                      type="button"
-                      onClick={handleResolveNuban}
-                      disabled={resolvingNuban}
-                      className="rounded-xl bg-[#0a4d2a] px-3 py-2 text-xs font-bold text-white cursor-pointer"
-                    >
-                      {resolvingNuban ? "..." : "Verify"}
-                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Phone / WhatsApp
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={kycPhone}
+                      onChange={(e) => setKycPhone(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    />
                   </div>
                 </div>
-              </div>
 
-              {kycAccountName && (
-                <div className="rounded-xl bg-emerald-50 px-4 py-2 text-xs font-bold text-[#0a4d2a]">
-                  Account Name: {kycAccountName}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Bank Name
+                    </label>
+                    <select
+                      value={kycBankCode}
+                      onChange={(e) => setKycBankCode(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    >
+                      {NIGERIAN_BANKS.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      10-Digit NUBAN
+                    </label>
+                    <div className="mt-1 flex gap-2">
+                      <input
+                        type="text"
+                        maxLength={10}
+                        required
+                        value={kycNuban}
+                        onChange={(e) =>
+                          setKycNuban(
+                            e.target.value.replace(/\D/g, "").slice(0, 10)
+                          )
+                        }
+                        placeholder="0123456789"
+                        className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleResolveNuban}
+                        disabled={resolvingNuban}
+                        className="rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        {resolvingNuban ? "..." : "Verify"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    ID Type
-                  </label>
-                  <select
-                    value={kycIdType}
-                    onChange={(e) =>
-                      setKycIdType(e.target.value as KycVerification["id_type"])
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                  >
-                    <option value="NIN">NIN</option>
-                    <option value="BVN">BVN</option>
-                    <option value="Voters Card">Voter&apos;s Card</option>
-                    <option value="International Passport">International Passport</option>
-                    <option value="Drivers License">Driver&apos;s License</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    ID Number
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={kycIdNumber}
-                    onChange={(e) => setKycIdNumber(e.target.value)}
-                    placeholder="Enter ID number"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm"
-                  />
-                </div>
-              </div>
+                {kycAccountName && (
+                  <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#083D2C]">
+                    Account Name: {kycAccountName}
+                  </p>
+                )}
 
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-[#0a4d2a] py-3 text-sm font-bold text-white hover:bg-emerald-900 cursor-pointer"
-              >
-                Save &amp; Submit KYC
-              </button>
-            </form>
-          </div>
-        )}
-      </main>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      ID Type
+                    </label>
+                    <select
+                      value={kycIdType}
+                      onChange={(e) =>
+                        setKycIdType(e.target.value as KycVerification["id_type"])
+                      }
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    >
+                      <option value="NIN">NIN</option>
+                      <option value="BVN">BVN</option>
+                      <option value="Voters Card">Voter&apos;s Card</option>
+                      <option value="International Passport">Passport</option>
+                      <option value="Drivers License">Driver&apos;s License</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      ID Number
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={kycIdNumber}
+                      onChange={(e) => setKycIdNumber(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
+                >
+                  Save changes <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          )}
+        </main>
+      </div>
 
       {payingTarget && (
         <KittyPaymentModal
@@ -905,8 +933,8 @@ export default function MemberDashboardPage() {
             });
             showToast(
               res.status === "success"
-                ? `Credited ${formatNairaFromKobo(res.amountKobo)} to your ${payingTarget.pkg.name} balance!`
-                : `Transfer submitted (${res.reference}). Admin will confirm shortly!`
+                ? `Added ${formatNairaFromKobo(res.amountKobo)} to your balance`
+                : `Transfer submitted (${res.reference}) for Admin approval`
             );
           }}
           onShowReceipt={(r) => setActiveReceipt(r)}
