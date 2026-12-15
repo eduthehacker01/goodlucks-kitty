@@ -13,6 +13,7 @@ import {
 import { formatNairaFromKobo, generateTransactionRef } from "@/lib/format";
 import type { KittyPackage } from "@/lib/packages";
 import type {
+  LinkedCard,
   MemberSubscription,
   PaymentMethod,
   PaymentStatus,
@@ -26,6 +27,7 @@ interface KittyPaymentModalProps {
   subscription: MemberSubscription;
   pkg: KittyPackage;
   user: UserProfile;
+  linkedCards?: LinkedCard[];
   onPaymentComplete: (result: {
     unitsCovered: number;
     amountKobo: number;
@@ -44,15 +46,19 @@ export function KittyPaymentModal({
   subscription,
   pkg,
   user,
+  linkedCards = [],
   onPaymentComplete,
   onShowReceipt,
 }: KittyPaymentModalProps) {
+  const defaultCard =
+    linkedCards.find((c) => c.is_default) || linkedCards[0] || null;
   const remainingUnits = Math.max(1, pkg.durationUnits - subscription.units_paid);
   const presets =
     pkg.frequency === "daily" ? [1, 7, 14, 30] : [1, 2, 4, 8];
 
   const [units, setUnits] = useState<number>(presets[0]);
   const [method, setMethod] = useState<PaymentMethod>("paystack_card");
+  const [useLinkedCard, setUseLinkedCard] = useState<boolean>(Boolean(defaultCard));
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
   const [step, setStep] = useState<"configure" | "confirm">("configure");
@@ -65,6 +71,61 @@ export function KittyPaymentModal({
 
   const handleStartPayment = async () => {
     setError("");
+
+    // 1-Click Linked Card Charge via Paystack Charge Authorization API
+    if (method === "paystack_card" && useLinkedCard && defaultCard) {
+      setProcessing(true);
+      try {
+        const res = await fetch("/api/paystack/charge-authorization", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: user.email,
+            amountKobo: totalKobo,
+            authorizationCode: defaultCard.authorization_code,
+            metadata: {
+              subscription_id: subscription.id,
+              package_id: pkg.id,
+              units_covered: safeUnits,
+            },
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.verified) {
+          throw new Error(data.error || "Could not charge linked card.");
+        }
+
+        onPaymentComplete({
+          unitsCovered: safeUnits,
+          amountKobo: totalKobo,
+          paymentMethod: "paystack_card",
+          reference: data.reference,
+          receiptNumber: data.receiptNumber,
+          status: "success",
+          notes: `Charged linked ${defaultCard.brand} •••• ${defaultCard.last4}`,
+        });
+        onClose();
+        onShowReceipt({
+          receiptNumber: data.receiptNumber,
+          transactionRef: data.reference,
+          memberName: user.full_name,
+          memberEmail: user.email,
+          circleName: `Goodluck's Kitty — ${pkg.name} (${safeUnits} ${pkg.unitLabel}${safeUnits > 1 ? "s" : ""})`,
+          roundNumber: subscription.units_paid + safeUnits,
+          amountKobo: totalKobo,
+          penaltyKobo: 0,
+          channel: `${defaultCard.brand} •••• ${defaultCard.last4}`,
+          paidAt: data.paidAt,
+          type: "contribution",
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Card charge failed.");
+      } finally {
+        setProcessing(false);
+      }
+      return;
+    }
+
     if (method === "manual_transfer") {
       const ref = generateTransactionRef("MAN");
       const receipt = generateTransactionRef("RCP");
@@ -259,11 +320,43 @@ export function KittyPaymentModal({
                 Payment Method
               </p>
               <div className="mt-2 space-y-2">
+                {defaultCard && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMethod("paystack_card");
+                      setUseLinkedCard(true);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
+                      method === "paystack_card" && useLinkedCard
+                        ? "border-[#0a4d2a] bg-emerald-50 ring-1 ring-[#0a4d2a]"
+                        : "border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                        method === "paystack_card" && useLinkedCard
+                          ? "bg-[#0a4d2a] text-[#f5d67a]"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      <CreditCard className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        1-Click: {defaultCard.brand} •••• {defaultCard.last4}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {defaultCard.bank_name} · Instant charge via linked card
+                      </p>
+                    </div>
+                  </button>
+                )}
                 {[
                   {
                     id: "paystack_card" as PaymentMethod,
                     icon: CreditCard,
-                    title: "Card Payment (Paystack)",
+                    title: defaultCard ? "Pay with another Debit Card" : "Card Payment (Paystack)",
                     sub: "Instant confirmation & digital receipt",
                   },
                   {
@@ -290,9 +383,12 @@ export function KittyPaymentModal({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setMethod(opt.id)}
+                    onClick={() => {
+                      setMethod(opt.id);
+                      setUseLinkedCard(false);
+                    }}
                     className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
-                      method === opt.id
+                      method === opt.id && !(opt.id === "paystack_card" && useLinkedCard)
                         ? "border-[#0a4d2a] bg-emerald-50 ring-1 ring-[#0a4d2a]"
                         : "border-slate-200 hover:bg-slate-50"
                     }`}

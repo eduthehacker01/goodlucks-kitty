@@ -151,6 +151,21 @@ export interface Payout {
   created_at: string;
 }
 
+export interface LinkedCard {
+  id: string;
+  user_id: string;
+  brand: "Mastercard" | "Visa" | "Verve";
+  last4: string;
+  exp_month: string;
+  exp_year: string;
+  cardholder_name: string;
+  bank_name: string;
+  authorization_code: string;
+  is_default: boolean;
+  autosave_enabled: boolean;
+  created_at: string;
+}
+
 export interface AuditLog {
   id: string;
   actor_id?: string | null;

@@ -15,6 +15,7 @@ import type {
   AuditLog,
   KittyPayment,
   KycVerification,
+  LinkedCard,
   MemberSubscription,
   PaymentMethod,
   PaymentStatus,
@@ -70,6 +71,18 @@ interface AjoContextValue {
   }) => KittyPayment | null;
   submitKyc: (input: SubmitKycInput) => void;
   updateVirtualAccount: (userId: string, accountNumber: string, bankName: string) => void;
+  linkCard: (input: {
+    brand: LinkedCard["brand"];
+    last4: string;
+    exp_month: string;
+    exp_year: string;
+    cardholder_name: string;
+    bank_name: string;
+    autosave_enabled: boolean;
+  }) => LinkedCard | null;
+  removeCard: (cardId: string) => void;
+  setDefaultCard: (cardId: string) => void;
+  toggleCardAutosave: (cardId: string) => void;
 
   // Goodluck's Kitty Admin Actions
   confirmKittyPayment: (paymentId: string) => void;
@@ -99,7 +112,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (saved) {
         const parsed = JSON.parse(saved) as AjoState;
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.subscriptions)) {
-          setState(parsed);
+          setState({
+            ...INITIAL_SEED_STATE,
+            ...parsed,
+            linkedCards: Array.isArray(parsed.linkedCards)
+              ? parsed.linkedCards
+              : INITIAL_SEED_STATE.linkedCards,
+          });
         }
       }
       const savedUser = localStorage.getItem(SESSION_KEY);
@@ -600,6 +619,110 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const linkCard = useCallback(
+    (input: {
+      brand: LinkedCard["brand"];
+      last4: string;
+      exp_month: string;
+      exp_year: string;
+      cardholder_name: string;
+      bank_name: string;
+      autosave_enabled: boolean;
+    }): LinkedCard | null => {
+      if (!currentUser) return null;
+      const now = new Date().toISOString();
+      const newCard: LinkedCard = {
+        id: `card-${Date.now()}`,
+        user_id: currentUser.id,
+        brand: input.brand,
+        last4: input.last4,
+        exp_month: input.exp_month,
+        exp_year: input.exp_year,
+        cardholder_name: input.cardholder_name.toUpperCase(),
+        bank_name: input.bank_name,
+        authorization_code: `AUTH_${Math.random().toString(36).slice(2, 10)}${input.last4}`,
+        is_default: true,
+        autosave_enabled: input.autosave_enabled,
+        created_at: now,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        linkedCards: [
+          newCard,
+          ...prev.linkedCards.map((c) =>
+            c.user_id === currentUser.id ? { ...c, is_default: false } : c
+          ),
+        ],
+        auditLogs: appendAudit(prev, {
+          actor_id: currentUser.id,
+          actor_name: currentUser.full_name,
+          action: "CARD_LINKED",
+          entity_type: "user",
+          entity_id: newCard.id,
+          amount_kobo: 0,
+          fee_kobo: 0,
+          reference: `${input.brand.toUpperCase()}-${input.last4}`,
+        }),
+      }));
+
+      return newCard;
+    },
+    [appendAudit, currentUser]
+  );
+
+  const removeCard = useCallback(
+    (cardId: string) => {
+      if (!currentUser) return;
+      setState((prev) => {
+        const remaining = prev.linkedCards.filter((c) => c.id !== cardId);
+        const userCards = remaining.filter((c) => c.user_id === currentUser.id);
+        const hasDefault = userCards.some((c) => c.is_default);
+        const nextCards =
+          !hasDefault && userCards.length > 0
+            ? remaining.map((c) =>
+                c.id === userCards[0].id ? { ...c, is_default: true } : c
+              )
+            : remaining;
+        return {
+          ...prev,
+          linkedCards: nextCards,
+        };
+      });
+    },
+    [currentUser]
+  );
+
+  const setDefaultCard = useCallback(
+    (cardId: string) => {
+      if (!currentUser) return;
+      setState((prev) => ({
+        ...prev,
+        linkedCards: prev.linkedCards.map((c) =>
+          c.user_id === currentUser.id
+            ? { ...c, is_default: c.id === cardId }
+            : c
+        ),
+      }));
+    },
+    [currentUser]
+  );
+
+  const toggleCardAutosave = useCallback(
+    (cardId: string) => {
+      if (!currentUser) return;
+      setState((prev) => ({
+        ...prev,
+        linkedCards: prev.linkedCards.map((c) =>
+          c.id === cardId
+            ? { ...c, autosave_enabled: !c.autosave_enabled }
+            : c
+        ),
+      }));
+    },
+    [currentUser]
+  );
+
   const reviewKyc = useCallback(
     (kycId: string, decision: "verified" | "rejected", reason?: string) => {
       if (!currentUser || currentUser.role !== "admin") return;
@@ -688,6 +811,10 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       recordKittyPayment,
       submitKyc,
       updateVirtualAccount,
+      linkCard,
+      removeCard,
+      setDefaultCard,
+      toggleCardAutosave,
       confirmKittyPayment,
       adminLogOfflinePayment,
       reviewKyc,
@@ -707,6 +834,10 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       recordKittyPayment,
       submitKyc,
       updateVirtualAccount,
+      linkCard,
+      removeCard,
+      setDefaultCard,
+      toggleCardAutosave,
       confirmKittyPayment,
       adminLogOfflinePayment,
       reviewKyc,

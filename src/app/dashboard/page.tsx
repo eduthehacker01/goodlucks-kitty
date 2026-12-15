@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   FileText,
   Gift,
   Home,
@@ -16,6 +17,7 @@ import {
   Plus,
   Receipt,
   Settings,
+  Trash2,
   Wallet,
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
@@ -28,9 +30,10 @@ import {
 import { KITTY_PACKAGES, type KittyPackage } from "@/lib/packages";
 import type { KycVerification, MemberSubscription } from "@/types/database";
 import { KittyPaymentModal } from "@/components/KittyPaymentModal";
+import { LinkCardModal } from "@/components/LinkCardModal";
 import { ReceiptModal, type ReceiptData } from "@/components/ReceiptModal";
 
-type MemberTab = "overview" | "packages" | "payments" | "kyc";
+type MemberTab = "overview" | "cards" | "packages" | "payments" | "kyc";
 
 export default function MemberDashboardPage() {
   const {
@@ -43,12 +46,17 @@ export default function MemberDashboardPage() {
     recordKittyPayment,
     submitKyc,
     updateVirtualAccount,
+    linkCard,
+    removeCard,
+    setDefaultCard,
+    toggleCardAutosave,
   } = useAjo();
 
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MemberTab>("overview");
   const [toast, setToast] = useState("");
   const [copiedAcct, setCopiedAcct] = useState(false);
+  const [linkCardOpen, setLinkCardOpen] = useState(false);
   const [payingTarget, setPayingTarget] = useState<{
     sub: MemberSubscription;
     pkg: KittyPackage;
@@ -89,6 +97,14 @@ export default function MemberDashboardPage() {
             .sort((a, b) => b.paid_at.localeCompare(a.paid_at))
         : [],
     [currentUser, state.kittyPayments]
+  );
+
+  const myCards = useMemo(
+    () =>
+      currentUser
+        ? (state.linkedCards || []).filter((c) => c.user_id === currentUser.id)
+        : [],
+    [currentUser, state.linkedCards]
   );
 
   const totalSavedKobo = useMemo(
@@ -226,6 +242,7 @@ export default function MemberDashboardPage() {
 
   const navItems: { id: MemberTab; label: string; icon: typeof Home }[] = [
     { id: "overview", label: "Overview", icon: Home },
+    { id: "cards", label: "Cards & AutoSave", icon: CreditCard },
     { id: "packages", label: "Foodstuff Plans", icon: Plus },
     { id: "payments", label: "Transactions", icon: Receipt },
     { id: "kyc", label: "Profile & Bank", icon: Settings },
@@ -611,6 +628,129 @@ export default function MemberDashboardPage() {
             </div>
           )}
 
+          {/* ==================== CARDS & AUTOSAVE ==================== */}
+          {activeTab === "cards" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-extrabold text-stone-950">
+                    Linked Debit Cards &amp; AutoSave
+                  </h1>
+                  <p className="text-xs text-stone-500">
+                    Link your Nigerian debit card (Verve, Mastercard, or Visa) for 1-click deposits and automatic daily/weekly savings.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setLinkCardOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" /> Link new card
+                </button>
+              </div>
+
+              {myCards.length === 0 ? (
+                <div className="rounded-xl border border-stone-200 bg-white p-10 text-center">
+                  <CreditCard className="mx-auto h-8 w-8 text-stone-300" />
+                  <p className="mt-3 text-sm font-bold text-stone-800">
+                    No debit card linked yet
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Link a Verve, Mastercard, or Visa card via Paystack to enable 1-click deposits and AutoSave.
+                  </p>
+                  <button
+                    onClick={() => setLinkCardOpen(true)}
+                    className="mt-4 rounded-lg bg-[#083D2C] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
+                  >
+                    Link Debit Card
+                  </button>
+                </div>
+              ) : (
+                <div className="grid gap-5 md:grid-cols-2">
+                  {myCards.map((card) => (
+                    <div
+                      key={card.id}
+                      className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
+                    >
+                      {/* Clean Realistic Card Header */}
+                      <div className="rounded-xl bg-stone-900 p-5 text-white">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-stone-300">
+                            {card.bank_name}
+                          </span>
+                          <span className="rounded bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E5C158]">
+                            {card.brand}
+                          </span>
+                        </div>
+                        <p className="mt-6 font-mono text-lg font-bold tracking-[0.2em]">
+                          •••• •••• •••• {card.last4}
+                        </p>
+                        <div className="mt-5 flex items-end justify-between text-[11px] text-stone-400">
+                          <div>
+                            <span className="block text-[9px] uppercase">Cardholder</span>
+                            <span className="font-semibold text-white">
+                              {card.cardholder_name}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[9px] uppercase">Expires</span>
+                            <span className="font-mono font-semibold text-white">
+                              {card.exp_month}/{card.exp_year}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Controls */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={card.autosave_enabled}
+                            onChange={() => {
+                              toggleCardAutosave(card.id);
+                              showToast(
+                                `AutoSave ${card.autosave_enabled ? "paused" : "enabled"} for •••• ${card.last4}`
+                              );
+                            }}
+                            className="h-4 w-4 accent-[#083D2C]"
+                          />
+                          AutoSave {card.autosave_enabled ? "On" : "Off"}
+                        </label>
+
+                        <div className="flex items-center gap-3 text-xs">
+                          {card.is_default ? (
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#083D2C]">
+                              Default card
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setDefaultCard(card.id);
+                                showToast(`Set •••• ${card.last4} as default card`);
+                              }}
+                              className="font-semibold text-stone-600 hover:text-[#083D2C] cursor-pointer"
+                            >
+                              Set default
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              removeCard(card.id);
+                              showToast(`Removed card •••• ${card.last4}`);
+                            }}
+                            className="inline-flex items-center gap-1 font-semibold text-red-600 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ==================== ADD PACKAGE ==================== */}
           {activeTab === "packages" && (
             <div className="space-y-6">
@@ -919,6 +1059,7 @@ export default function MemberDashboardPage() {
           subscription={payingTarget.sub}
           pkg={payingTarget.pkg}
           user={currentUser}
+          linkedCards={myCards}
           onPaymentComplete={(res) => {
             recordKittyPayment({
               subscriptionId: payingTarget.sub.id,
@@ -940,6 +1081,18 @@ export default function MemberDashboardPage() {
           onShowReceipt={(r) => setActiveReceipt(r)}
         />
       )}
+
+      <LinkCardModal
+        isOpen={linkCardOpen}
+        onClose={() => setLinkCardOpen(false)}
+        defaultName={currentUser.full_name}
+        onCardLinked={(card) => {
+          linkCard(card);
+          showToast(
+            `${card.brand} •••• ${card.last4} linked securely via Paystack!`
+          );
+        }}
+      />
 
       <ReceiptModal
         receipt={activeReceipt}

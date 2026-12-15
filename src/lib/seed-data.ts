@@ -5,6 +5,7 @@ import type {
   Contribution,
   KittyPayment,
   KycVerification,
+  LinkedCard,
   MemberSubscription,
   Payout,
   UserProfile,
@@ -14,6 +15,7 @@ export interface AjoState {
   users: UserProfile[];
   subscriptions: MemberSubscription[];
   kittyPayments: KittyPayment[];
+  linkedCards: LinkedCard[];
   kycVerifications: KycVerification[];
   circles: Circle[];
   circleMembers: CircleMember[];
@@ -295,6 +297,23 @@ export const INITIAL_SEED_STATE: AjoState = {
       payment_method: "paystack_card",
       status: "success",
       paid_at: "2026-12-14T15:18:00Z",
+    },
+  ],
+
+  linkedCards: [
+    {
+      id: "card-01",
+      user_id: "usr-mem-01",
+      brand: "Mastercard",
+      last4: "4821",
+      exp_month: "09",
+      exp_year: "28",
+      cardholder_name: "CHINEDU OKAFOR",
+      bank_name: "Access Bank",
+      authorization_code: "AUTH_glk8x91m4821",
+      is_default: true,
+      autosave_enabled: true,
+      created_at: "2026-10-01T08:15:00Z",
     },
   ],
 

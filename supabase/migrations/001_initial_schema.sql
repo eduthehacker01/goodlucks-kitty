@@ -484,3 +484,30 @@ CREATE POLICY "Admins manage all kitty payments"
   ON public.kitty_payments FOR ALL
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+-- =============================================================================
+-- 9. LINKED DEBIT CARDS (Paystack Tokenized Cards & AutoSave)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.linked_cards (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  brand TEXT NOT NULL, -- Mastercard, Visa, Verve
+  last4 TEXT NOT NULL CHECK (last4 ~ '^[0-9]{4}$'),
+  exp_month TEXT NOT NULL,
+  exp_year TEXT NOT NULL,
+  cardholder_name TEXT NOT NULL,
+  bank_name TEXT NOT NULL,
+  authorization_code TEXT NOT NULL, -- Paystack reusable AUTH_xxxx token
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  autosave_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_linked_cards_user ON public.linked_cards(user_id);
+
+ALTER TABLE public.linked_cards ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Members manage own linked cards"
+  ON public.linked_cards FOR ALL
+  USING (user_id = auth.uid() OR public.is_admin())
+  WITH CHECK (user_id = auth.uid() OR public.is_admin());
