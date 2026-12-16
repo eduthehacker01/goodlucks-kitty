@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ShieldCheck, Mail, CheckCircle2, ArrowLeft } from "lucide-react";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { CheckCircle2, ArrowLeft } from "lucide-react";
+import {
+  firebaseSendPasswordReset,
+  isFirebaseConfigured,
+} from "@/lib/firebase/client";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -16,20 +19,15 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
 
-    if (isSupabaseConfigured()) {
-      const supabase = createClient();
-      if (supabase) {
-        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
-          email.trim(),
-          {
-            redirectTo: `${window.location.origin}/login`,
-          }
+    if (isFirebaseConfigured()) {
+      try {
+        await firebaseSendPasswordReset(email.trim());
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not send reset email."
         );
-        if (resetErr) {
-          setError(resetErr.message);
-          setLoading(false);
-          return;
-        }
+        setLoading(false);
+        return;
       }
     }
 
@@ -38,86 +36,79 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-950 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-md">
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
-            <ShieldCheck className="h-6 w-6" />
+    <div className="flex min-h-screen items-center justify-center bg-[#FAFAF8] px-4 py-12">
+      <div className="w-full max-w-sm">
+        <Link href="/" className="mb-8 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#083D2C] text-xs font-black text-[#E5C158]">
+            GK
           </div>
-          <span className="text-2xl font-extrabold text-white">
-            Goodluck&apos;s <span className="text-[#f5d67a]">Kitty</span>
+          <span className="text-base font-bold text-stone-950">
+            Goodluck&apos;s Kitty
           </span>
         </Link>
 
-        <div className="rounded-2xl border border-slate-800 bg-white p-8 shadow-2xl">
+        <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
           {sent ? (
             <div className="text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <h1 className="mt-4 text-xl font-bold text-slate-900">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-[#083D2C]" />
+              <h1 className="mt-3 text-lg font-bold text-stone-950">
                 Reset link sent
               </h1>
-              <p className="mt-2 text-sm text-slate-600">
-                If an account exists for <strong>{email}</strong>, we have sent
-                password reset instructions to your inbox.
+              <p className="mt-1.5 text-xs text-stone-500">
+                Check <strong>{email}</strong> for password reset instructions.
               </p>
               <Link
                 href="/login"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-4 py-2.5 text-xs font-semibold text-white"
               >
-                <ArrowLeft className="h-4 w-4" /> Back to Login
+                <ArrowLeft className="h-3.5 w-3.5" /> Back to sign in
               </Link>
             </div>
           ) : (
             <>
-              <h1 className="text-2xl font-bold text-slate-900">
-                Reset your password
+              <h1 className="text-xl font-bold text-stone-950">
+                Reset password
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Enter your registered email address and we will send you a
-                secure reset link.
+              <p className="mt-1 text-xs text-stone-500">
+                Enter your email address and we&apos;ll send you a reset link.
               </p>
 
               {error && (
-                <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div className="mt-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Email Address
+                  <label className="block text-xs font-semibold text-stone-700">
+                    Email address
                   </label>
-                  <div className="relative mt-1.5">
-                    <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-                    />
-                  </div>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                  />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                  className="w-full rounded-lg bg-[#083D2C] py-2.5 text-sm font-semibold text-white hover:bg-[#063022] disabled:opacity-60 cursor-pointer"
                 >
-                  {loading ? "Sending..." : "Send Reset Link"}
+                  {loading ? "Sending..." : "Send reset link"}
                 </button>
               </form>
 
-              <p className="mt-6 text-center text-sm text-slate-600">
+              <p className="mt-5 text-center text-xs text-stone-500">
                 <Link
                   href="/login"
-                  className="font-semibold text-emerald-600 hover:text-emerald-700"
+                  className="font-semibold text-[#083D2C] hover:underline"
                 >
-                  ← Return to Login
+                  ← Back to sign in
                 </Link>
               </p>
             </>
