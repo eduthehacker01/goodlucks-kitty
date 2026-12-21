@@ -4,8 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDownToLine,
   Banknote,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Eye,
   FileSpreadsheet,
@@ -15,6 +18,7 @@ import {
   MessageCircle,
   Plus,
   Search,
+  Send,
   Users,
   X,
 } from "lucide-react";
@@ -23,7 +27,7 @@ import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
 import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
 import { buildAdminWhatsAppReminderUrl } from "@/lib/reminders";
 
-type AdminTab = "overview" | "payments" | "members" | "ledger";
+type AdminTab = "overview" | "payments" | "withdrawals" | "members" | "ledger";
 
 export default function AdminPortalPage() {
   const {
@@ -38,6 +42,8 @@ export default function AdminPortalPage() {
     reviewKyc,
     toggleUserSuspension,
     assignSubscriptionSlot,
+    adminCreditPayoutWallet,
+    adminProcessWithdrawal,
   } = useAjo();
 
   const router = useRouter();
@@ -60,6 +66,12 @@ export default function AdminPortalPage() {
   const [offlineUnits, setOfflineUnits] = useState("7");
   const [offlineNotes, setOfflineNotes] = useState("WhatsApp bank transfer");
 
+  // Payout Wallet Credit & Withdrawal copy state
+  const [payoutUserId, setPayoutUserId] = useState("");
+  const [payoutAmountNaira, setPayoutAmountNaira] = useState("");
+  const [payoutReason, setPayoutReason] = useState("Cash Thrift / Savings Payout");
+  const [copiedWdrId, setCopiedWdrId] = useState("");
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 4000);
@@ -68,15 +80,28 @@ export default function AdminPortalPage() {
   const metrics = useMemo(() => {
     const confirmed = state.kittyPayments.filter((p) => p.status === "success");
     const pending = state.kittyPayments.filter((p) => p.status === "pending");
+    const pendingWithdrawals = (state.withdrawalRequests || []).filter(
+      (w) => w.status === "pending"
+    );
     return {
       totalCollected: confirmed.reduce((s, p) => s + p.amount_kobo, 0),
       confirmedCount: confirmed.length,
       pendingTotal: pending.reduce((s, p) => s + p.amount_kobo, 0),
       pendingCount: pending.length,
+      pendingWithdrawalCount: pendingWithdrawals.length,
+      pendingWithdrawalTotal: pendingWithdrawals.reduce(
+        (s, w) => s + w.amount_kobo,
+        0
+      ),
       totalMembers: state.users.filter((u) => u.role === "member").length,
       activeSubs: state.subscriptions.filter((s) => s.status === "active").length,
     };
-  }, [state.kittyPayments, state.subscriptions, state.users]);
+  }, [
+    state.kittyPayments,
+    state.subscriptions,
+    state.users,
+    state.withdrawalRequests,
+  ]);
 
   const filteredPayments = useMemo(() => {
     const q = paymentSearch.trim().toLowerCase();
@@ -195,9 +220,48 @@ export default function AdminPortalPage() {
     showToast(`Exported ${filteredPayments.length} payments to CSV`);
   };
 
-  const navItems: { id: AdminTab; label: string; icon: typeof Home }[] = [
+  const handleCreditPayout = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetId = payoutUserId || memberUsers[0]?.id || "";
+    const amountKobo = Math.round(Number(payoutAmountNaira) * 100);
+    const res = adminCreditPayoutWallet({
+      userId: targetId,
+      amountKobo,
+      reason: payoutReason,
+    });
+    if (!res.ok) {
+      showToast(res.error || "Could not credit payout wallet.");
+      return;
+    }
+    const member = memberUsers.find((u) => u.id === targetId);
+    setPayoutAmountNaira("");
+    showToast(
+      `Sent ${formatNairaFromKobo(amountKobo)} to ${member?.full_name || "member"}'s Payout Dashboard!`
+    );
+  };
+
+  const navItems: {
+    id: AdminTab;
+    label: string;
+    icon: typeof Home;
+    badge?: number;
+  }[] = [
     { id: "overview", label: "Overview", icon: Home },
-    { id: "payments", label: "All Payments", icon: Banknote },
+    {
+      id: "payments",
+      label: "All Payments",
+      icon: Banknote,
+      badge: metrics.pendingCount > 0 ? metrics.pendingCount : undefined,
+    },
+    {
+      id: "withdrawals",
+      label: "Payouts & Withdrawals",
+      icon: ArrowDownToLine,
+      badge:
+        metrics.pendingWithdrawalCount > 0
+          ? metrics.pendingWithdrawalCount
+          : undefined,
+    },
     { id: "members", label: "Members", icon: Users },
     { id: "ledger", label: "Audit Log", icon: FileSpreadsheet },
   ];
@@ -233,7 +297,12 @@ export default function AdminPortalPage() {
                 }`}
               >
                 <item.icon className="h-4 w-4" />
-                {item.label}
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.badge !== undefined && (
+                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800">
+                    {item.badge}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -660,6 +729,281 @@ export default function AdminPortalPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "withdrawals" && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-stone-950">
+                  Payouts &amp; Member Withdrawals
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Send payouts into a member&apos;s Payout Dashboard, then process their bank withdrawal requests here.
+                </p>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* SEND MONEY TO USER'S PAYOUT DASHBOARD */}
+                <form
+                  onSubmit={handleCreditPayout}
+                  className="rounded-xl border border-stone-200 bg-white p-6 space-y-4 lg:col-span-5"
+                >
+                  <div>
+                    <h2 className="text-sm font-bold text-stone-950">
+                      Send Payout to User&apos;s Withdrawal Dashboard
+                    </h2>
+                    <p className="text-xs text-stone-500">
+                      The member will immediately see this money in their separate Payout Wallet and can press Withdraw.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Select Member
+                    </label>
+                    <select
+                      value={payoutUserId || memberUsers[0]?.id || ""}
+                      onChange={(e) => setPayoutUserId(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold"
+                    >
+                      {memberUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name} ({u.phone}) — Wallet:{" "}
+                          {formatNairaFromKobo(u.payout_wallet_kobo || 0)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Payout Amount (₦)
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      step="any"
+                      required
+                      value={payoutAmountNaira}
+                      onChange={(e) => setPayoutAmountNaira(e.target.value)}
+                      placeholder="e.g. 50000"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-bold tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Payout Reason / Description
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={payoutReason}
+                      onChange={(e) => setPayoutReason(e.target.value)}
+                      placeholder="e.g. Weekly Cash Thrift Slot #4 Payout"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#083D2C] py-2.5 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5 text-[#E5C158]" />
+                    Send to Member&apos;s Payout Dashboard
+                  </button>
+                </form>
+
+                {/* RECENT PAYOUT CREDITS SENT */}
+                <div className="rounded-xl border border-stone-200 bg-white overflow-hidden lg:col-span-7">
+                  <div className="border-b border-stone-200 px-5 py-3.5">
+                    <h2 className="text-sm font-bold text-stone-950">
+                      Recent Payouts Sent to Member Wallets (
+                      {(state.payoutCredits || []).length})
+                    </h2>
+                  </div>
+                  <div className="divide-y divide-stone-100 max-h-80 overflow-y-auto">
+                    {(state.payoutCredits || []).length === 0 ? (
+                      <p className="p-6 text-center text-xs text-stone-400">
+                        No payouts sent yet.
+                      </p>
+                    ) : (
+                      (state.payoutCredits || []).map((c) => {
+                        const m = state.users.find((u) => u.id === c.user_id);
+                        return (
+                          <div
+                            key={c.id}
+                            className="flex items-center justify-between px-5 py-3.5 text-xs"
+                          >
+                            <div>
+                              <p className="font-semibold text-stone-900">
+                                {m?.full_name || "Member"} — {c.reason}
+                              </p>
+                              <p className="text-[11px] text-stone-400">
+                                {formatDateTime(c.created_at)} · {c.reference}
+                              </p>
+                            </div>
+                            <span className="font-bold text-[#083D2C] tabular-nums">
+                              {formatNairaFromKobo(c.amount_kobo)}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* MEMBER WITHDRAWAL REQUESTS TABLE */}
+              <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+                <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
+                  <h2 className="text-base font-bold text-stone-950">
+                    Member Withdrawal Requests (
+                    {(state.withdrawalRequests || []).length})
+                  </h2>
+                  <span className="text-xs font-semibold text-amber-700">
+                    {metrics.pendingWithdrawalCount} pending ·{" "}
+                    {formatNairaFromKobo(metrics.pendingWithdrawalTotal)}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-stone-50 text-stone-500">
+                      <tr>
+                        <th className="px-5 py-3 font-semibold">Date</th>
+                        <th className="px-5 py-3 font-semibold">Member</th>
+                        <th className="px-5 py-3 font-semibold">
+                          Member Bank Account (Where to Pay)
+                        </th>
+                        <th className="px-5 py-3 font-semibold">Amount</th>
+                        <th className="px-5 py-3 font-semibold">Status</th>
+                        <th className="px-5 py-3 text-right font-semibold">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {(state.withdrawalRequests || []).length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-5 py-8 text-center text-stone-400"
+                          >
+                            No withdrawal requests submitted yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        (state.withdrawalRequests || []).map((w) => {
+                          const m = state.users.find((u) => u.id === w.user_id);
+                          return (
+                            <tr key={w.id} className="hover:bg-stone-50/60">
+                              <td className="px-5 py-3.5 text-stone-400 whitespace-nowrap">
+                                {formatDateTime(w.created_at)}
+                              </td>
+                              <td className="px-5 py-3.5 font-semibold text-stone-900">
+                                {m?.full_name || w.account_name}
+                                <span className="block text-[11px] font-normal text-stone-400">
+                                  {m?.phone}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <p className="font-bold text-stone-900">
+                                  {w.bank_name}
+                                </p>
+                                <div className="mt-0.5 flex items-center gap-2">
+                                  <span className="font-mono font-bold text-[#083D2C]">
+                                    {w.nuban_account_number}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(
+                                        w.nuban_account_number
+                                      );
+                                      setCopiedWdrId(w.id);
+                                      setTimeout(() => setCopiedWdrId(""), 1800);
+                                    }}
+                                    className="inline-flex items-center gap-0.5 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-200 cursor-pointer"
+                                  >
+                                    {copiedWdrId === w.id ? (
+                                      <>
+                                        <Check className="h-3 w-3 text-emerald-600" />{" "}
+                                        Copied
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3 w-3" /> Copy
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                                <p className="text-[11px] text-stone-500">
+                                  {w.account_name}
+                                </p>
+                              </td>
+                              <td className="px-5 py-3.5 font-extrabold text-stone-950 tabular-nums">
+                                {formatNairaFromKobo(w.amount_kobo)}
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <span
+                                  className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                    w.status === "paid"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : w.status === "rejected"
+                                      ? "bg-red-50 text-red-700"
+                                      : "bg-amber-50 text-amber-700"
+                                  }`}
+                                >
+                                  {w.status === "paid"
+                                    ? "Paid"
+                                    : w.status === "rejected"
+                                    ? "Rejected & Refunded"
+                                    : "Pending Transfer"}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5 text-right space-x-3 whitespace-nowrap">
+                                {w.status === "pending" ? (
+                                  <>
+                                    <button
+                                      onClick={() => {
+                                        adminProcessWithdrawal(w.id, "paid");
+                                        showToast(
+                                          `Marked ${formatNairaFromKobo(w.amount_kobo)} withdrawal as Paid`
+                                        );
+                                      }}
+                                      className="font-bold text-[#083D2C] hover:underline cursor-pointer"
+                                    >
+                                      Mark Paid
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        adminProcessWithdrawal(
+                                          w.id,
+                                          "rejected",
+                                          "Refunded to payout wallet"
+                                        );
+                                        showToast(
+                                          "Withdrawal rejected and refunded to member wallet"
+                                        );
+                                      }}
+                                      className="font-semibold text-red-600 hover:underline cursor-pointer"
+                                    >
+                                      Reject
+                                    </button>
+                                  </>
+                                ) : (
+                                  <span className="text-stone-400">Done</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

@@ -16,6 +16,7 @@ export type PayoutStatus =
   | "processing"
   | "disbursed"
   | "failed";
+export type WithdrawalStatus = "pending" | "paid" | "rejected";
 
 export interface UserProfile {
   id: string;
@@ -35,7 +36,35 @@ export interface UserProfile {
   paystack_recipient_code?: string | null;
   virtual_account_number?: string | null;
   virtual_account_bank?: string | null;
+  payout_wallet_kobo?: number;
   kyc_status: KycStatus;
+  created_at: string;
+}
+
+export interface PayoutCredit {
+  id: string;
+  reference: string;
+  user_id: string;
+  amount_kobo: number;
+  reason: string;
+  credited_by?: string | null;
+  created_at: string;
+}
+
+export interface WithdrawalRequest {
+  id: string;
+  reference: string;
+  user_id: string;
+  amount_kobo: number;
+  bank_name: string;
+  bank_code: string;
+  nuban_account_number: string;
+  account_name: string;
+  status: WithdrawalStatus;
+  notes?: string | null;
+  admin_note?: string | null;
+  processed_by?: string | null;
+  processed_at?: string | null;
   created_at: string;
 }
 

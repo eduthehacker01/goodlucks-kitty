@@ -8,7 +8,9 @@ import type {
   LinkedCard,
   MemberSubscription,
   Payout,
+  PayoutCredit,
   UserProfile,
+  WithdrawalRequest,
 } from "@/types/database";
 
 export interface AjoState {
@@ -17,6 +19,8 @@ export interface AjoState {
   kittyPayments: KittyPayment[];
   linkedCards: LinkedCard[];
   kycVerifications: KycVerification[];
+  payoutCredits: PayoutCredit[];
+  withdrawalRequests: WithdrawalRequest[];
   circles: Circle[];
   circleMembers: CircleMember[];
   contributions: Contribution[];
@@ -403,6 +407,8 @@ export const INITIAL_SEED_STATE: AjoState = {
 
   contributions: [],
   payouts: [],
+  payoutCredits: [],
+  withdrawalRequests: [],
 
   auditLogs: [
     {

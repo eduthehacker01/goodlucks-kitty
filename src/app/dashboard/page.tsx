@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDownToLine,
   ArrowUpRight,
+  Building2,
   Check,
   CheckCircle2,
   Copy,
@@ -12,6 +14,7 @@ import {
   FileText,
   Gift,
   Home,
+  Landmark,
   Loader2,
   LogOut,
   Plus,
@@ -39,7 +42,7 @@ import { LinkCardModal } from "@/components/LinkCardModal";
 import { PaymentCalendarCard } from "@/components/PaymentCalendarCard";
 import { ReceiptModal, type ReceiptData } from "@/components/ReceiptModal";
 
-type MemberTab = "overview" | "cards" | "packages" | "payments" | "kyc";
+type MemberTab = "overview" | "withdrawals" | "cards" | "packages" | "payments" | "kyc";
 
 export default function MemberDashboardPage() {
   const {
@@ -52,6 +55,8 @@ export default function MemberDashboardPage() {
     enrollInPackage,
     recordKittyPayment,
     submitKyc,
+    updateWithdrawalBank,
+    requestWithdrawal,
     linkCard,
     removeCard,
     setDefaultCard,
@@ -80,6 +85,20 @@ export default function MemberDashboardPage() {
   const [kycIdType, setKycIdType] = useState<KycVerification["id_type"]>("NIN");
   const [kycIdNumber, setKycIdNumber] = useState("");
   const [resolvingNuban, setResolvingNuban] = useState(false);
+
+  // Payout Wallet & Withdrawal state
+  const [withdrawAmountNaira, setWithdrawAmountNaira] = useState("");
+  const [withdrawNotes, setWithdrawNotes] = useState("");
+  const [bankCodeInput, setBankCodeInput] = useState(
+    currentUser?.bank_code || "058"
+  );
+  const [bankNubanInput, setBankNubanInput] = useState(
+    currentUser?.nuban_account_number || ""
+  );
+  const [bankAcctNameInput, setBankAcctNameInput] = useState(
+    currentUser?.account_name || ""
+  );
+  const [editingBank, setEditingBank] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -110,6 +129,42 @@ export default function MemberDashboardPage() {
         ? (state.linkedCards || []).filter((c) => c.user_id === currentUser.id)
         : [],
     [currentUser, state.linkedCards]
+  );
+
+  const myPayoutCredits = useMemo(
+    () =>
+      currentUser
+        ? (state.payoutCredits || [])
+            .filter((c) => c.user_id === currentUser.id)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        : [],
+    [currentUser, state.payoutCredits]
+  );
+
+  const myWithdrawals = useMemo(
+    () =>
+      currentUser
+        ? (state.withdrawalRequests || [])
+            .filter((w) => w.user_id === currentUser.id)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        : [],
+    [currentUser, state.withdrawalRequests]
+  );
+
+  const payoutWalletKobo = currentUser?.payout_wallet_kobo || 0;
+  const pendingWithdrawalKobo = useMemo(
+    () =>
+      myWithdrawals
+        .filter((w) => w.status === "pending")
+        .reduce((sum, w) => sum + w.amount_kobo, 0),
+    [myWithdrawals]
+  );
+  const totalWithdrawnKobo = useMemo(
+    () =>
+      myWithdrawals
+        .filter((w) => w.status === "paid")
+        .reduce((sum, w) => sum + w.amount_kobo, 0),
+    [myWithdrawals]
   );
 
   const totalSavedKobo = useMemo(
@@ -221,12 +276,51 @@ export default function MemberDashboardPage() {
     showToast("Bank & ID details submitted for review.");
   };
 
-  const navItems: { id: MemberTab; label: string; icon: typeof Home }[] = [
+  const navItems: { id: MemberTab; label: string; icon: typeof Home; badge?: string }[] = [
     { id: "overview", label: "Overview", icon: Home },
+    {
+      id: "withdrawals",
+      label: "Payout & Withdraw",
+      icon: ArrowDownToLine,
+      badge: payoutWalletKobo > 0 ? "Ready" : undefined,
+    },
     { id: "packages", label: "Savings Plans", icon: Plus },
     { id: "payments", label: "Transactions", icon: Receipt },
     { id: "kyc", label: "Profile & Bank", icon: Settings },
   ];
+
+  const handleSaveWithdrawalBank = (e: React.FormEvent) => {
+    e.preventDefault();
+    const bank = NIGERIAN_BANKS.find((b) => b.code === bankCodeInput);
+    const res = updateWithdrawalBank({
+      bank_name: bank?.name || "Nigerian Bank",
+      bank_code: bankCodeInput,
+      nuban_account_number: bankNubanInput,
+      account_name: bankAcctNameInput || currentUser.full_name,
+    });
+    if (!res.ok) {
+      showToast(res.error || "Could not save bank details.");
+      return;
+    }
+    setEditingBank(false);
+    showToast("Withdrawal bank account saved!");
+  };
+
+  const handleRequestWithdrawal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amountKobo = Math.round(Number(withdrawAmountNaira) * 100);
+    const res = requestWithdrawal({
+      amountKobo,
+      notes: withdrawNotes,
+    });
+    if (!res.ok) {
+      showToast(res.error || "Could not submit withdrawal request.");
+      return;
+    }
+    setWithdrawAmountNaira("");
+    setWithdrawNotes("");
+    showToast("Withdrawal request sent! Admin will transfer to your bank account.");
+  };
 
   return (
     <div className="flex min-h-screen bg-[#FAFAF8] text-stone-900">
@@ -259,7 +353,12 @@ export default function MemberDashboardPage() {
                 }`}
               >
                 <item.icon className="h-4 w-4" />
-                {item.label}
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.badge && (
+                  <span className="rounded-full bg-[#E5C158] px-1.5 py-0.5 text-[9px] font-extrabold text-stone-950">
+                    {item.badge}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -422,6 +521,35 @@ export default function MemberDashboardPage() {
                   />
                 </div>
               </div>
+
+              {/* PAYOUT WALLET CALLOUT STRIP (when Admin has credited funds to withdraw) */}
+              {payoutWalletKobo > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#B48A2C]/40 bg-amber-50/80 px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#083D2C] text-[#E5C158]">
+                      <Landmark className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-stone-900">
+                        Payout Ready to Withdraw:{" "}
+                        <span className="text-[#083D2C] tabular-nums">
+                          {formatNairaFromKobo(payoutWalletKobo)}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-stone-600">
+                        Admin has sent your payout to your Payout &amp; Withdrawal Dashboard.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab("withdrawals")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-4 py-2 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+                  >
+                    <ArrowDownToLine className="h-3.5 w-3.5 text-[#E5C158]" />
+                    Withdraw Now
+                  </button>
+                </div>
+              )}
 
               {/* TWO-COLUMN CONTENT: ACTIVE PLANS + RECENT ACTIVITY */}
               <div className="grid gap-8 lg:grid-cols-12">
@@ -641,6 +769,360 @@ export default function MemberDashboardPage() {
                         </p>
                       )}
                     </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== PAYOUT & WITHDRAWALS DASHBOARD ==================== */}
+          {activeTab === "withdrawals" && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-stone-950">
+                  Payout &amp; Withdrawal Dashboard
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Separate payout wallet where Admin sends your matured savings or Cash Thrift pot so you can withdraw directly to your bank account.
+                </p>
+              </div>
+
+              {/* SEPARATE PAYOUT WALLET CARD */}
+              <div className="rounded-2xl bg-stone-950 p-6 text-white sm:p-8">
+                <div className="grid gap-6 sm:grid-cols-3 sm:items-end">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#E5C158]">
+                      Available to Withdraw
+                    </p>
+                    <p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
+                      {formatNairaFromKobo(payoutWalletKobo)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-stone-400">
+                      Credited by Goodluck&apos;s Kitty Admin
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/5 px-4 py-3">
+                    <p className="text-[11px] text-stone-400">
+                      Pending Bank Transfer
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-amber-300 tabular-nums">
+                      {formatNairaFromKobo(pendingWithdrawalKobo)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/5 px-4 py-3">
+                    <p className="text-[11px] text-stone-400">
+                      Total Withdrawn to Bank
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-emerald-400 tabular-nums">
+                      {formatNairaFromKobo(totalWithdrawnKobo)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* REQUEST WITHDRAWAL FORM */}
+                <form
+                  onSubmit={handleRequestWithdrawal}
+                  className="rounded-xl border border-stone-200 bg-white p-6 space-y-4 lg:col-span-7"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-stone-950">
+                        Request Withdrawal to Bank
+                      </h2>
+                      <p className="text-xs text-stone-500">
+                        Enter how much you want to withdraw from your Payout Wallet.
+                      </p>
+                    </div>
+                    {payoutWalletKobo > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWithdrawAmountNaira(String(payoutWalletKobo / 100))
+                        }
+                        className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#083D2C] hover:bg-emerald-100 cursor-pointer"
+                      >
+                        Withdraw All
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Amount to Withdraw (₦)
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      step="any"
+                      required
+                      value={withdrawAmountNaira}
+                      onChange={(e) => setWithdrawAmountNaira(e.target.value)}
+                      placeholder="e.g. 50000"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#083D2C] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Note (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={withdrawNotes}
+                      onChange={(e) => setWithdrawNotes(e.target.value)}
+                      placeholder="e.g. Cash Thrift Slot #3 payout"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-[#083D2C] focus:outline-none"
+                    />
+                  </div>
+
+                  {currentUser.nuban_account_number && currentUser.bank_name ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#083D2C]">
+                        Destination Bank Account
+                      </p>
+                      <p className="mt-1 font-bold text-stone-900">
+                        {currentUser.bank_name} ·{" "}
+                        <span className="font-mono">
+                          {currentUser.nuban_account_number}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-stone-600">
+                        {currentUser.account_name || currentUser.full_name}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+                      Save your 10-digit Nigerian bank account on the right before requesting a withdrawal.
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      payoutWalletKobo <= 0 ||
+                      !currentUser.nuban_account_number ||
+                      !currentUser.bank_name
+                    }
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-3 text-xs font-bold text-white hover:bg-[#063022] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                  >
+                    <ArrowDownToLine className="h-4 w-4 text-[#E5C158]" />
+                    Submit Withdrawal Request
+                  </button>
+                </form>
+
+                {/* SAVED WITHDRAWAL BANK ACCOUNT CARD */}
+                <div className="rounded-xl border border-stone-200 bg-white p-6 lg:col-span-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="flex items-center gap-1.5 text-sm font-bold text-stone-950">
+                      <Building2 className="h-4 w-4 text-[#083D2C]" />
+                      My Withdrawal Bank Account
+                    </h2>
+                    {currentUser.nuban_account_number && !editingBank && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBankCodeInput(currentUser.bank_code || "058");
+                          setBankNubanInput(currentUser.nuban_account_number || "");
+                          setBankAcctNameInput(
+                            currentUser.account_name || currentUser.full_name
+                          );
+                          setEditingBank(true);
+                        }}
+                        className="text-xs font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                      >
+                        Change
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Where Goodluck&apos;s Kitty Admin will transfer your payouts.
+                  </p>
+
+                  {currentUser.nuban_account_number && !editingBank ? (
+                    <div className="mt-4 rounded-xl border border-stone-200 bg-[#FAFAF8] p-4 space-y-2">
+                      <div>
+                        <span className="text-[10px] font-semibold uppercase text-stone-400">
+                          Bank Name
+                        </span>
+                        <p className="text-sm font-bold text-stone-950">
+                          {currentUser.bank_name}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-semibold uppercase text-stone-400">
+                          10-Digit Account Number
+                        </span>
+                        <p className="font-mono text-lg font-extrabold tracking-wider text-[#083D2C]">
+                          {currentUser.nuban_account_number}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-semibold uppercase text-stone-400">
+                          Account Name
+                        </span>
+                        <p className="text-xs font-bold text-stone-800">
+                          {currentUser.account_name || currentUser.full_name}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={handleSaveWithdrawalBank}
+                      className="mt-4 space-y-3"
+                    >
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700">
+                          Select Bank
+                        </label>
+                        <select
+                          value={bankCodeInput}
+                          onChange={(e) => setBankCodeInput(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold focus:border-[#083D2C] focus:outline-none"
+                        >
+                          {NIGERIAN_BANKS.map((b) => (
+                            <option key={b.code} value={b.code}>
+                              {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700">
+                          10-Digit Account Number (NUBAN)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          required
+                          value={bankNubanInput}
+                          onChange={(e) =>
+                            setBankNubanInput(e.target.value.replace(/\D/g, ""))
+                          }
+                          placeholder="0123456789"
+                          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs font-bold focus:border-[#083D2C] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700">
+                          Account Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={bankAcctNameInput}
+                          onChange={(e) => setBankAcctNameInput(e.target.value)}
+                          placeholder="Full name on your bank account"
+                          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-[#083D2C] focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          className="flex-1 rounded-lg bg-[#083D2C] py-2.5 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+                        >
+                          Save Bank Account
+                        </button>
+                        {editingBank && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingBank(false)}
+                            className="rounded-lg border border-stone-300 px-3 py-2.5 text-xs font-semibold text-stone-600 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  )}
+                </div>
+              </div>
+
+              {/* PAYOUT CREDITS & WITHDRAWAL HISTORY */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+                  <div className="border-b border-stone-200 px-5 py-3.5">
+                    <h2 className="text-sm font-bold text-stone-950">
+                      Payouts Credited by Admin ({myPayoutCredits.length})
+                    </h2>
+                  </div>
+                  <div className="divide-y divide-stone-100">
+                    {myPayoutCredits.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-stone-400">
+                        No payouts credited to your wallet yet.
+                      </p>
+                    ) : (
+                      myPayoutCredits.map((c) => (
+                        <div
+                          key={c.id}
+                          className="flex items-center justify-between px-5 py-3.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-stone-900">
+                              {c.reason}
+                            </p>
+                            <p className="text-[11px] text-stone-400">
+                              {formatDateTime(c.created_at)} · {c.reference}
+                            </p>
+                          </div>
+                          <span className="font-bold text-[#083D2C] tabular-nums">
+                            +{formatNairaFromKobo(c.amount_kobo)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+                  <div className="border-b border-stone-200 px-5 py-3.5">
+                    <h2 className="text-sm font-bold text-stone-950">
+                      My Withdrawal Requests ({myWithdrawals.length})
+                    </h2>
+                  </div>
+                  <div className="divide-y divide-stone-100">
+                    {myWithdrawals.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-stone-400">
+                        No withdrawal requests yet.
+                      </p>
+                    ) : (
+                      myWithdrawals.map((w) => (
+                        <div
+                          key={w.id}
+                          className="flex items-center justify-between gap-3 px-5 py-3.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-stone-900">
+                              {w.bank_name} · {w.nuban_account_number}
+                            </p>
+                            <p className="text-[11px] text-stone-400">
+                              {formatDateTime(w.created_at)} · {w.reference}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-stone-950 tabular-nums">
+                              {formatNairaFromKobo(w.amount_kobo)}
+                            </p>
+                            <span
+                              className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                w.status === "paid"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : w.status === "rejected"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {w.status === "paid"
+                                ? "Paid"
+                                : w.status === "rejected"
+                                ? "Refunded"
+                                : "Pending"}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>

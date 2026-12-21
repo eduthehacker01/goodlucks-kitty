@@ -20,7 +20,9 @@ import type {
   MemberSubscription,
   PaymentMethod,
   PaymentStatus,
+  PayoutCredit,
   UserProfile,
+  WithdrawalRequest,
 } from "@/types/database";
 
 const STORAGE_KEY = "goodlucks_kitty_state_v2";
@@ -70,6 +72,16 @@ interface AjoContextValue {
     receiptImageUrl?: string | null;
   }) => KittyPayment | null;
   submitKyc: (input: SubmitKycInput) => void;
+  updateWithdrawalBank: (input: {
+    bank_name: string;
+    bank_code: string;
+    nuban_account_number: string;
+    account_name: string;
+  }) => { ok: boolean; error?: string };
+  requestWithdrawal: (params: {
+    amountKobo: number;
+    notes?: string;
+  }) => { ok: boolean; error?: string; request?: WithdrawalRequest };
   updateVirtualAccount: (userId: string, accountNumber: string, bankName: string) => void;
   linkCard: (input: {
     brand: LinkedCard["brand"];
@@ -95,6 +107,16 @@ interface AjoContextValue {
   reviewKyc: (kycId: string, decision: "verified" | "rejected", reason?: string) => void;
   toggleUserSuspension: (userId: string) => void;
   assignSubscriptionSlot: (subscriptionId: string, slotNumber: number) => void;
+  adminCreditPayoutWallet: (params: {
+    userId: string;
+    amountKobo: number;
+    reason: string;
+  }) => { ok: boolean; error?: string };
+  adminProcessWithdrawal: (
+    requestId: string,
+    decision: "paid" | "rejected",
+    adminNote?: string
+  ) => void;
   resetDemoData: () => void;
 }
 
@@ -104,6 +126,8 @@ const EMPTY_STATE: AjoState = {
   kittyPayments: [],
   linkedCards: [],
   kycVerifications: [],
+  payoutCredits: [],
+  withdrawalRequests: [],
   circles: [],
   circleMembers: [],
   contributions: [],
@@ -151,15 +175,25 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     const userRow = profile as UserProfile;
 
     if (userRow.role === "admin") {
-      const [usersRes, subsRes, payRes, cardsRes, kycRes, logsRes] =
-        await Promise.all([
-          supabase.from("users").select("*").order("created_at", { ascending: false }),
-          supabase.from("member_subscriptions").select("*").order("created_at", { ascending: false }),
-          supabase.from("kitty_payments").select("*").order("paid_at", { ascending: false }),
-          supabase.from("linked_cards").select("*").order("created_at", { ascending: false }),
-          supabase.from("kyc_verifications").select("*").order("created_at", { ascending: false }),
-          supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
-        ]);
+      const [
+        usersRes,
+        subsRes,
+        payRes,
+        cardsRes,
+        kycRes,
+        logsRes,
+        creditsRes,
+        withdrawalsRes,
+      ] = await Promise.all([
+        supabase.from("users").select("*").order("created_at", { ascending: false }),
+        supabase.from("member_subscriptions").select("*").order("created_at", { ascending: false }),
+        supabase.from("kitty_payments").select("*").order("paid_at", { ascending: false }),
+        supabase.from("linked_cards").select("*").order("created_at", { ascending: false }),
+        supabase.from("kyc_verifications").select("*").order("created_at", { ascending: false }),
+        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
+        supabase.from("payout_credits").select("*").order("created_at", { ascending: false }),
+        supabase.from("withdrawal_requests").select("*").order("created_at", { ascending: false }),
+      ]);
 
       setState({
         ...EMPTY_STATE,
@@ -168,31 +202,44 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         kittyPayments: (payRes.data as KittyPayment[]) || [],
         linkedCards: (cardsRes.data as LinkedCard[]) || [],
         kycVerifications: (kycRes.data as KycVerification[]) || [],
+        payoutCredits: (creditsRes.data as PayoutCredit[]) || [],
+        withdrawalRequests: (withdrawalsRes.data as WithdrawalRequest[]) || [],
         auditLogs: (logsRes.data as AuditLog[]) || [],
       });
     } else {
-      const [subsRes, payRes, cardsRes, kycRes] = await Promise.all([
-        supabase
-          .from("member_subscriptions")
-          .select("*")
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("kitty_payments")
-          .select("*")
-          .eq("user_id", uid)
-          .order("paid_at", { ascending: false }),
-        supabase
-          .from("linked_cards")
-          .select("*")
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("kyc_verifications")
-          .select("*")
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false }),
-      ]);
+      const [subsRes, payRes, cardsRes, kycRes, creditsRes, withdrawalsRes] =
+        await Promise.all([
+          supabase
+            .from("member_subscriptions")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("kitty_payments")
+            .select("*")
+            .eq("user_id", uid)
+            .order("paid_at", { ascending: false }),
+          supabase
+            .from("linked_cards")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("kyc_verifications")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("payout_credits")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("withdrawal_requests")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+        ]);
 
       setState({
         ...EMPTY_STATE,
@@ -201,6 +248,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         kittyPayments: (payRes.data as KittyPayment[]) || [],
         linkedCards: (cardsRes.data as LinkedCard[]) || [],
         kycVerifications: (kycRes.data as KycVerification[]) || [],
+        payoutCredits: (creditsRes.data as PayoutCredit[]) || [],
+        withdrawalRequests: (withdrawalsRes.data as WithdrawalRequest[]) || [],
       });
     }
   }, []);
@@ -752,6 +801,146 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     [currentUser, isLiveSupabase, writeAudit]
   );
 
+  const updateWithdrawalBank = useCallback(
+    (input: {
+      bank_name: string;
+      bank_code: string;
+      nuban_account_number: string;
+      account_name: string;
+    }) => {
+      if (!currentUser) return { ok: false, error: "Please log in first." };
+      const cleanNuban = input.nuban_account_number.replace(/\D/g, "");
+      if (cleanNuban.length !== 10) {
+        return { ok: false, error: "Enter a valid 10-digit Nigerian NUBAN account number." };
+      }
+      if (!input.account_name.trim() || !input.bank_name.trim()) {
+        return { ok: false, error: "Bank name and account name are required." };
+      }
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("users")
+            .update({
+              bank_name: input.bank_name.trim(),
+              bank_code: input.bank_code.trim(),
+              nuban_account_number: cleanNuban,
+              account_name: input.account_name.trim().toUpperCase(),
+            })
+            .eq("id", currentUser.id);
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === currentUser.id
+            ? {
+                ...u,
+                bank_name: input.bank_name.trim(),
+                bank_code: input.bank_code.trim(),
+                nuban_account_number: cleanNuban,
+                account_name: input.account_name.trim().toUpperCase(),
+              }
+            : u
+        ),
+      }));
+
+      return { ok: true };
+    },
+    [currentUser, isLiveSupabase]
+  );
+
+  const requestWithdrawal = useCallback(
+    (params: { amountKobo: number; notes?: string }) => {
+      if (!currentUser) return { ok: false, error: "Please log in first." };
+      const available = currentUser.payout_wallet_kobo || 0;
+      if (params.amountKobo <= 0) {
+        return { ok: false, error: "Enter a valid withdrawal amount." };
+      }
+      if (params.amountKobo > available) {
+        return {
+          ok: false,
+          error: "Withdrawal amount exceeds your available Payout Wallet balance.",
+        };
+      }
+      if (
+        !currentUser.nuban_account_number ||
+        currentUser.nuban_account_number.replace(/\D/g, "").length !== 10 ||
+        !currentUser.bank_name
+      ) {
+        return {
+          ok: false,
+          error: "Please save your 10-digit Nigerian withdrawal bank account first.",
+        };
+      }
+
+      const now = new Date().toISOString();
+      const ref = generateTransactionRef("WDR");
+      const newReq: WithdrawalRequest = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `wdr-${Date.now()}`,
+        reference: ref,
+        user_id: currentUser.id,
+        amount_kobo: params.amountKobo,
+        bank_name: currentUser.bank_name,
+        bank_code: currentUser.bank_code || "",
+        nuban_account_number: currentUser.nuban_account_number,
+        account_name: currentUser.account_name || currentUser.full_name.toUpperCase(),
+        status: "pending",
+        notes: params.notes?.trim() || null,
+        created_at: now,
+      };
+
+      const nextBalance = available - params.amountKobo;
+
+      const log = writeAudit({
+        actor_id: currentUser.id,
+        actor_name: currentUser.full_name,
+        action: "WITHDRAWAL_REQUESTED",
+        entity_type: "payout",
+        entity_id: newReq.id,
+        amount_kobo: params.amountKobo,
+        fee_kobo: 0,
+        reference: ref,
+      });
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("withdrawal_requests").insert({
+            id: newReq.id,
+            reference: newReq.reference,
+            user_id: newReq.user_id,
+            amount_kobo: newReq.amount_kobo,
+            bank_name: newReq.bank_name,
+            bank_code: newReq.bank_code,
+            nuban_account_number: newReq.nuban_account_number,
+            account_name: newReq.account_name,
+            status: "pending",
+            notes: newReq.notes,
+          });
+          void supabase
+            .from("users")
+            .update({ payout_wallet_kobo: nextBalance })
+            .eq("id", currentUser.id);
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === currentUser.id ? { ...u, payout_wallet_kobo: nextBalance } : u
+        ),
+        withdrawalRequests: [newReq, ...(prev.withdrawalRequests || [])],
+        auditLogs: [log, ...prev.auditLogs],
+      }));
+
+      return { ok: true, request: newReq };
+    },
+    [currentUser, isLiveSupabase, writeAudit]
+  );
+
   const updateVirtualAccount = useCallback(
     (userId: string, accountNumber: string, bankName: string) => {
       if (isLiveSupabase) {
@@ -1245,6 +1434,148 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     [currentUser, isLiveSupabase]
   );
 
+  const adminCreditPayoutWallet = useCallback(
+    (params: { userId: string; amountKobo: number; reason: string }) => {
+      if (!currentUser || currentUser.role !== "admin") {
+        return { ok: false, error: "Admin role required." };
+      }
+      if (params.amountKobo <= 0) {
+        return { ok: false, error: "Enter a valid payout amount." };
+      }
+      const member = state.users.find((u) => u.id === params.userId);
+      if (!member) return { ok: false, error: "Member not found." };
+
+      const now = new Date().toISOString();
+      const ref = generateTransactionRef("PAY");
+      const credit: PayoutCredit = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `pcr-${Date.now()}`,
+        reference: ref,
+        user_id: params.userId,
+        amount_kobo: params.amountKobo,
+        reason: params.reason.trim() || "Cash Thrift / Savings Payout",
+        credited_by: currentUser.id,
+        created_at: now,
+      };
+      const nextBalance = (member.payout_wallet_kobo || 0) + params.amountKobo;
+
+      const log = writeAudit({
+        actor_id: currentUser.id,
+        actor_name: `${currentUser.full_name} → ${member.full_name}`,
+        action: "ADMIN_PAYOUT_WALLET_CREDITED",
+        entity_type: "payout",
+        entity_id: credit.id,
+        amount_kobo: params.amountKobo,
+        fee_kobo: 0,
+        reference: ref,
+      });
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("payout_credits").insert({
+            id: credit.id,
+            reference: credit.reference,
+            user_id: credit.user_id,
+            amount_kobo: credit.amount_kobo,
+            reason: credit.reason,
+            credited_by: currentUser.id,
+          });
+          void supabase
+            .from("users")
+            .update({ payout_wallet_kobo: nextBalance })
+            .eq("id", params.userId);
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === params.userId ? { ...u, payout_wallet_kobo: nextBalance } : u
+        ),
+        payoutCredits: [credit, ...(prev.payoutCredits || [])],
+        auditLogs: [log, ...prev.auditLogs],
+      }));
+
+      return { ok: true };
+    },
+    [currentUser, isLiveSupabase, state.users, writeAudit]
+  );
+
+  const adminProcessWithdrawal = useCallback(
+    (requestId: string, decision: "paid" | "rejected", adminNote?: string) => {
+      if (!currentUser || currentUser.role !== "admin") return;
+      const req = (state.withdrawalRequests || []).find((r) => r.id === requestId);
+      if (!req || req.status !== "pending") return;
+
+      const member = state.users.find((u) => u.id === req.user_id);
+      const now = new Date().toISOString();
+      const refundedBalance =
+        decision === "rejected" && member
+          ? (member.payout_wallet_kobo || 0) + req.amount_kobo
+          : null;
+
+      const log = writeAudit({
+        actor_id: currentUser.id,
+        actor_name: currentUser.full_name,
+        action:
+          decision === "paid"
+            ? "ADMIN_WITHDRAWAL_PAID"
+            : "ADMIN_WITHDRAWAL_REJECTED",
+        entity_type: "payout",
+        entity_id: requestId,
+        amount_kobo: req.amount_kobo,
+        fee_kobo: 0,
+        reference: req.reference,
+      });
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("withdrawal_requests")
+            .update({
+              status: decision,
+              admin_note: adminNote || null,
+              processed_by: currentUser.id,
+              processed_at: now,
+            })
+            .eq("id", requestId);
+          if (refundedBalance !== null) {
+            void supabase
+              .from("users")
+              .update({ payout_wallet_kobo: refundedBalance })
+              .eq("id", req.user_id);
+          }
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        withdrawalRequests: (prev.withdrawalRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: decision,
+                admin_note: adminNote || null,
+                processed_by: currentUser.id,
+                processed_at: now,
+              }
+            : r
+        ),
+        users:
+          refundedBalance !== null
+            ? prev.users.map((u) =>
+                u.id === req.user_id
+                  ? { ...u, payout_wallet_kobo: refundedBalance }
+                  : u
+              )
+            : prev.users,
+        auditLogs: [log, ...prev.auditLogs],
+      }));
+    },
+    [currentUser, isLiveSupabase, state.users, state.withdrawalRequests, writeAudit]
+  );
+
   const resetDemoData = useCallback(() => {
     if (isLiveSupabase) return;
     setState(INITIAL_SEED_STATE);
@@ -1265,6 +1596,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       enrollInPackage,
       recordKittyPayment,
       submitKyc,
+      updateWithdrawalBank,
+      requestWithdrawal,
       updateVirtualAccount,
       linkCard,
       removeCard,
@@ -1275,6 +1608,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       reviewKyc,
       toggleUserSuspension,
       assignSubscriptionSlot,
+      adminCreditPayoutWallet,
+      adminProcessWithdrawal,
       resetDemoData,
     }),
     [
@@ -1290,6 +1625,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       enrollInPackage,
       recordKittyPayment,
       submitKyc,
+      updateWithdrawalBank,
+      requestWithdrawal,
       updateVirtualAccount,
       linkCard,
       removeCard,
@@ -1300,6 +1637,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       reviewKyc,
       toggleUserSuspension,
       assignSubscriptionSlot,
+      adminCreditPayoutWallet,
+      adminProcessWithdrawal,
       resetDemoData,
     ]
   );
