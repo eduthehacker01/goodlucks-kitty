@@ -336,6 +336,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
 export const GOODYS_CASH_PLANS: {
   plan: "daily" | "weekly" | "monthly";
   title: string;
+  participants: number;
   regFeeLabel: string;
   scheduleNote: string;
   tiers: { contribution: string; payout: string; whatsappText: string }[];
@@ -343,8 +344,9 @@ export const GOODYS_CASH_PLANS: {
   {
     plan: "daily",
     title: "Daily Plan",
+    participants: 10,
     regFeeLabel: "Reg: ₦500 to participate",
-    scheduleNote: "Everyday for 5 days",
+    scheduleNote: "Everyday for 5 days · 10 Participants per circle",
     tiers: [
       {
         contribution: "₦650 everyday for 5 days (₦3,250)",
@@ -366,8 +368,9 @@ export const GOODYS_CASH_PLANS: {
   {
     plan: "weekly",
     title: "Weekly Plan",
+    participants: 20,
     regFeeLabel: "Reg: ₦1,000",
-    scheduleNote: "Every Saturday",
+    scheduleNote: "Every Saturday · 20 Participants per circle",
     tiers: [
       {
         contribution: "₦2,700 Every Saturday",
@@ -394,8 +397,9 @@ export const GOODYS_CASH_PLANS: {
   {
     plan: "monthly",
     title: "Monthly Plan",
+    participants: 12,
     regFeeLabel: "Reg: ₦2,000",
-    scheduleNote: "Every 30th of the month",
+    scheduleNote: "Every 30th of the month · 12 Participants per circle",
     tiers: [
       {
         contribution: "₦10,500 Every 30th",

@@ -234,15 +234,18 @@ export default function HomePage() {
                   className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
                 >
                   <div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-lg font-bold text-stone-950">
                         {plan.title}
                       </h3>
-                      <span className="rounded-md bg-[#083D2C]/10 px-2.5 py-1 text-[11px] font-bold text-[#083D2C]">
-                        {plan.regFeeLabel}
+                      <span className="rounded-md bg-[#083D2C] px-2.5 py-1 text-[11px] font-bold text-[#E5C158]">
+                        {plan.participants} Participants
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1.5 text-xs font-semibold text-[#083D2C]">
+                      {plan.regFeeLabel}
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-500">
                       Schedule: {plan.scheduleNote}
                     </p>
 
