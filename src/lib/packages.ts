@@ -27,12 +27,64 @@ export interface KittyPackage {
   whatsappText: string;
 }
 
-export const GOODLUCK_BANK_ACCOUNT = {
-  bankName: "Bank Name (Update with Goodluck's Bank)",
-  accountNumber: "0000000000",
-  accountName: "GOODLUCK'S KITTY",
-  note: "Transfer directly to Goodluck's Kitty official bank account above, then click 'I Have Sent the Transfer' so Admin can confirm your bank alert and credit your balance.",
+export interface BankAccountInfo {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  label: string;
+}
+
+export const GOODLUCK_BANK_ACCOUNTS: Record<string, BankAccountInfo[]> = {
+  cash_daily: [
+    {
+      bankName: "Moniepoint",
+      accountNumber: "9075752917",
+      accountName: "Ihuegbu Goodluck Nnebuihe",
+      label: "Daily Cash Thrift Account",
+    },
+  ],
+  cash_weekly: [
+    {
+      bankName: "PalmPay",
+      accountNumber: "9075752917",
+      accountName: "Ihuegbu Goodluck Nnebuihe",
+      label: "Weekly Cash Thrift Account",
+    },
+  ],
+  cash_monthly: [
+    {
+      bankName: "OPay",
+      accountNumber: "8163731320",
+      accountName: "Ihuegbu Goodluck Nnebuihe",
+      label: "Monthly Cash Thrift Account",
+    },
+  ],
+  foodstuffs: [
+    {
+      bankName: "FCMB",
+      accountNumber: "1026503695",
+      accountName: "Ihuegbu Goodluck Nnebuihe",
+      label: "Foodstuffs Account 1",
+    },
+    {
+      bankName: "UBA",
+      accountNumber: "2297719144",
+      accountName: "Ihuegbu Goodluck Nnebuihe",
+      label: "Foodstuffs Account 2",
+    },
+  ],
 };
+
+export function getBankAccountsForCategory(
+  category?: PackageCategory
+): BankAccountInfo[] {
+  if (category === "cash_daily") return GOODLUCK_BANK_ACCOUNTS.cash_daily;
+  if (category === "cash_weekly") return GOODLUCK_BANK_ACCOUNTS.cash_weekly;
+  if (category === "cash_monthly") return GOODLUCK_BANK_ACCOUNTS.cash_monthly;
+  return GOODLUCK_BANK_ACCOUNTS.foodstuffs;
+}
+
+export const GOODLUCK_BANK_ACCOUNT = GOODLUCK_BANK_ACCOUNTS.foodstuffs[0];
 
 export interface GoodysCashTier {
   id: string;

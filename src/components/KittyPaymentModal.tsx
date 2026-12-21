@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Building2, Check, CheckCircle2, Copy, X } from "lucide-react";
 import { formatNairaFromKobo, generateTransactionRef } from "@/lib/format";
-import { GOODLUCK_BANK_ACCOUNT, type KittyPackage } from "@/lib/packages";
+import {
+  getBankAccountsForCategory,
+  type KittyPackage,
+} from "@/lib/packages";
 import type {
   LinkedCard,
   MemberSubscription,
@@ -51,17 +54,18 @@ export function KittyPaymentModal({
   const [units, setUnits] = useState<number>(presets[0]);
   const [senderName, setSenderName] = useState<string>(user.full_name);
   const [bankRef, setBankRef] = useState<string>("");
-  const [copied, setCopied] = useState(false);
+  const [copiedAcct, setCopiedAcct] = useState<string>("");
 
   if (!isOpen) return null;
 
   const safeUnits = Math.min(Math.max(1, units), remainingUnits);
   const totalKobo = safeUnits * pkg.rateKobo;
+  const bankAccounts = getBankAccountsForCategory(pkg.category);
 
-  const handleCopyAccount = () => {
-    navigator.clipboard?.writeText(GOODLUCK_BANK_ACCOUNT.accountNumber);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const handleCopyAccount = (acct: string) => {
+    navigator.clipboard?.writeText(acct);
+    setCopiedAcct(acct);
+    setTimeout(() => setCopiedAcct(""), 1800);
   };
 
   const handleSubmitTransfer = (e: React.FormEvent) => {
@@ -135,37 +139,44 @@ export function KittyPaymentModal({
             </span>
           </div>
 
-          {/* Official Goodluck's Kitty Bank Details */}
-          <div className="rounded-xl border border-[#083D2C]/25 bg-emerald-50/50 p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#083D2C]">
-              <Building2 className="h-3.5 w-3.5" /> Official Goodluck&apos;s Kitty Account
-            </div>
-            <p className="mt-2 text-xs font-semibold text-stone-700">
-              {GOODLUCK_BANK_ACCOUNT.bankName}
-            </p>
-            <div className="mt-1 flex items-center justify-between">
-              <span className="font-mono text-lg font-extrabold tracking-wider text-stone-950">
-                {GOODLUCK_BANK_ACCOUNT.accountNumber}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyAccount}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#083D2C] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+          {/* Official Goodluck's Kitty Bank Details (Matched Automatically to Package Type) */}
+          <div className="space-y-2.5">
+            {bankAccounts.map((acct) => (
+              <div
+                key={`${acct.bankName}-${acct.accountNumber}`}
+                className="rounded-xl border border-[#083D2C]/25 bg-emerald-50/50 p-3.5"
               >
-                {copied ? (
-                  <>
-                    <Check className="h-3 w-3 text-[#E5C158]" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" /> Copy
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="mt-1 text-xs font-bold text-stone-800">
-              Account Name: {GOODLUCK_BANK_ACCOUNT.accountName}
-            </p>
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#083D2C]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="h-3.5 w-3.5" /> {acct.label}
+                  </span>
+                  <span>{acct.bankName}</span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between">
+                  <span className="font-mono text-lg font-extrabold tracking-wider text-stone-950">
+                    {acct.accountNumber}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyAccount(acct.accountNumber)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#083D2C] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    {copiedAcct === acct.accountNumber ? (
+                      <>
+                        <Check className="h-3 w-3 text-[#E5C158]" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" /> Copy
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs font-bold text-stone-800">
+                  {acct.accountName}
+                </p>
+              </div>
+            ))}
           </div>
 
           {/* Sender Confirmation Fields */}

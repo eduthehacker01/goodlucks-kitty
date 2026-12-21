@@ -29,7 +29,7 @@ import {
 } from "@/lib/format";
 import {
   formatSlotLabel,
-  GOODLUCK_BANK_ACCOUNT,
+  getBankAccountsForCategory,
   KITTY_PACKAGES,
   type KittyPackage,
 } from "@/lib/packages";
@@ -392,37 +392,44 @@ export default function MemberDashboardPage() {
                     </p>
                   </div>
 
-                  {/* Official Goodluck's Kitty Bank Transfer Strip */}
-                  <div className="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
-                    <p className="text-[11px] font-medium text-emerald-200/80">
-                      Official Payment Account
-                    </p>
-                    <div className="mt-1 flex items-center gap-2.5">
-                      <span className="font-mono text-base font-bold tracking-wider text-white">
-                        {GOODLUCK_BANK_ACCOUNT.accountNumber}
-                      </span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard?.writeText(
-                            GOODLUCK_BANK_ACCOUNT.accountNumber
-                          );
-                          setCopiedAcct(true);
-                          setTimeout(() => setCopiedAcct(false), 1800);
-                        }}
-                        className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
-                        title="Copy account number"
-                      >
-                        {copiedAcct ? (
-                          <Check className="h-3.5 w-3.5 text-[#E5C158]" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </div>
-                    <p className="mt-0.5 text-[10px] text-emerald-100/80">
-                      {GOODLUCK_BANK_ACCOUNT.bankName} · {GOODLUCK_BANK_ACCOUNT.accountName}
-                    </p>
-                  </div>
+                  {/* Official Goodluck's Kitty Bank Transfer Strip (auto-matched to user's active plan) */}
+                  {(() => {
+                    const primaryAcct = getBankAccountsForCategory(
+                      firstPkg?.category
+                    )[0];
+                    return (
+                      <div className="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+                        <p className="text-[11px] font-medium text-emerald-200/80">
+                          {primaryAcct.label} ({primaryAcct.bankName})
+                        </p>
+                        <div className="mt-1 flex items-center gap-2.5">
+                          <span className="font-mono text-base font-bold tracking-wider text-white">
+                            {primaryAcct.accountNumber}
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard?.writeText(
+                                primaryAcct.accountNumber
+                              );
+                              setCopiedAcct(true);
+                              setTimeout(() => setCopiedAcct(false), 1800);
+                            }}
+                            className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
+                            title="Copy account number"
+                          >
+                            {copiedAcct ? (
+                              <Check className="h-3.5 w-3.5 text-[#E5C158]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                        <p className="mt-0.5 text-[10px] text-emerald-100/80">
+                          {primaryAcct.accountName}
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Subtle Overall Progress Bar */}
