@@ -13,12 +13,14 @@ import {
   Eye,
   FileSpreadsheet,
   Home,
+  ImagePlus,
   Loader2,
   LogOut,
   MessageCircle,
   Plus,
   Search,
   Send,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -26,6 +28,34 @@ import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
 import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
 import { buildAdminWhatsAppReminderUrl } from "@/lib/reminders";
+import type { WithdrawalRequest } from "@/types/database";
+
+function compressProofImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.75));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 type AdminTab = "overview" | "payments" | "withdrawals" | "members" | "ledger";
 
@@ -71,6 +101,10 @@ export default function AdminPortalPage() {
   const [payoutAmountNaira, setPayoutAmountNaira] = useState("");
   const [payoutReason, setPayoutReason] = useState("Cash Thrift / Savings Payout");
   const [copiedWdrId, setCopiedWdrId] = useState("");
+  const [markingPaidReq, setMarkingPaidReq] = useState<WithdrawalRequest | null>(null);
+  const [payoutProofNote, setPayoutProofNote] = useState("");
+  const [payoutProofPreview, setPayoutProofPreview] = useState<string | null>(null);
+  const [payoutProofError, setPayoutProofError] = useState("");
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -968,10 +1002,10 @@ export default function AdminPortalPage() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        adminProcessWithdrawal(w.id, "paid");
-                                        showToast(
-                                          `Marked ${formatNairaFromKobo(w.amount_kobo)} withdrawal as Paid`
-                                        );
+                                        setMarkingPaidReq(w);
+                                        setPayoutProofNote("");
+                                        setPayoutProofPreview(null);
+                                        setPayoutProofError("");
                                       }}
                                       className="font-bold text-[#083D2C] hover:underline cursor-pointer"
                                     >
@@ -993,6 +1027,23 @@ export default function AdminPortalPage() {
                                       Reject
                                     </button>
                                   </>
+                                ) : w.payout_proof_url ? (
+                                  <button
+                                    onClick={() =>
+                                      setViewingReceipt({
+                                        paymentId: w.id,
+                                        memberName: m?.full_name || w.account_name,
+                                        amountKobo: w.amount_kobo,
+                                        packageName: `Payout to ${w.bank_name} (${w.nuban_account_number})`,
+                                        reference: w.reference,
+                                        status: "success",
+                                        imageUrl: w.payout_proof_url!,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" /> View Proof
+                                  </button>
                                 ) : (
                                   <span className="text-stone-400">Done</span>
                                 )}
@@ -1208,6 +1259,171 @@ export default function AdminPortalPage() {
           )}
         </main>
       </div>
+
+      {/* ADMIN MARK WITHDRAWAL PAID + OPTIONAL PROOF UPLOAD MODAL */}
+      {markingPaidReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-sm overflow-y-auto">
+          <div className="my-auto w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#083D2C] px-5 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5C158]">
+                  Confirm Bank Payout
+                </p>
+                <p className="text-sm font-bold">
+                  {formatNairaFromKobo(markingPaidReq.amount_kobo)} →{" "}
+                  {markingPaidReq.account_name}
+                </p>
+              </div>
+              <button
+                onClick={() => setMarkingPaidReq(null)}
+                className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-900 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                adminProcessWithdrawal(
+                  markingPaidReq.id,
+                  "paid",
+                  payoutProofNote.trim() || "Paid by Goodluck's Kitty Admin",
+                  payoutProofPreview
+                );
+                showToast(
+                  `Marked ${formatNairaFromKobo(markingPaidReq.amount_kobo)} as Paid${
+                    payoutProofPreview ? " with payout proof!" : "!"
+                  }`
+                );
+                setMarkingPaidReq(null);
+              }}
+              className="p-5 space-y-4"
+            >
+              <div className="rounded-xl border border-stone-200 bg-[#FAFAF8] p-3.5 text-xs">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                  Member Destination Bank
+                </p>
+                <p className="mt-1 font-bold text-stone-900">
+                  {markingPaidReq.bank_name} ·{" "}
+                  <span className="font-mono text-[#083D2C]">
+                    {markingPaidReq.nuban_account_number}
+                  </span>
+                </p>
+                <p className="text-[11px] text-stone-600">
+                  {markingPaidReq.account_name}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Transfer Reference / Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={payoutProofNote}
+                  onChange={(e) => setPayoutProofNote(e.target.value)}
+                  placeholder="e.g. Paid via Moniepoint / OPay ref"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-[#083D2C] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Attach Bank Transfer Proof Screenshot (Optional)
+                </label>
+                {payoutProofPreview ? (
+                  <div className="mt-1.5 rounded-xl border border-stone-200 bg-stone-50 p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={payoutProofPreview}
+                      alt="Admin payout transfer proof"
+                      className="mx-auto max-h-44 rounded-lg object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPayoutProofPreview(null)}
+                      className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-red-50 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove image
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setPayoutProofError("");
+                      const f = e.dataTransfer.files?.[0];
+                      if (!f) return;
+                      if (!f.type.startsWith("image/")) {
+                        setPayoutProofError("Please upload an image (JPG or PNG).");
+                        return;
+                      }
+                      try {
+                        const url = await compressProofImage(f);
+                        setPayoutProofPreview(url);
+                      } catch {
+                        setPayoutProofError("Could not process image.");
+                      }
+                    }}
+                    className="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-stone-300 bg-[#FAFAF8] px-4 py-5 text-center hover:border-[#083D2C] hover:bg-emerald-50/30 transition"
+                  >
+                    <ImagePlus className="h-6 w-6 text-[#083D2C]" />
+                    <span className="mt-1.5 text-xs font-semibold text-stone-700">
+                      Tap to upload or drop transfer receipt
+                    </span>
+                    <span className="mt-0.5 text-[11px] text-stone-400">
+                      Member can view &amp; download this proof on their dashboard
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        setPayoutProofError("");
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        if (!f.type.startsWith("image/")) {
+                          setPayoutProofError("Please upload an image (JPG or PNG).");
+                          return;
+                        }
+                        try {
+                          const url = await compressProofImage(f);
+                          setPayoutProofPreview(url);
+                        } catch {
+                          setPayoutProofError("Could not process image.");
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {payoutProofError && (
+                  <p className="mt-1 text-xs font-medium text-red-600">
+                    {payoutProofError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setMarkingPaidReq(null)}
+                  className="rounded-lg border border-stone-300 px-4 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 rounded-lg bg-[#083D2C] py-2.5 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+                >
+                  Confirm &amp; Mark as Paid
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ADMIN RECEIPT SCREENSHOT LIGHTBOX MODAL */}
       {viewingReceipt && (

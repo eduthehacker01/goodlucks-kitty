@@ -115,7 +115,8 @@ interface AjoContextValue {
   adminProcessWithdrawal: (
     requestId: string,
     decision: "paid" | "rejected",
-    adminNote?: string
+    adminNote?: string,
+    payoutProofUrl?: string | null
   ) => void;
   resetDemoData: () => void;
 }
@@ -1502,7 +1503,12 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const adminProcessWithdrawal = useCallback(
-    (requestId: string, decision: "paid" | "rejected", adminNote?: string) => {
+    (
+      requestId: string,
+      decision: "paid" | "rejected",
+      adminNote?: string,
+      payoutProofUrl?: string | null
+    ) => {
       if (!currentUser || currentUser.role !== "admin") return;
       const req = (state.withdrawalRequests || []).find((r) => r.id === requestId);
       if (!req || req.status !== "pending") return;
@@ -1536,6 +1542,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
             .update({
               status: decision,
               admin_note: adminNote || null,
+              payout_proof_url: decision === "paid" ? payoutProofUrl || null : null,
               processed_by: currentUser.id,
               processed_at: now,
             })
@@ -1557,6 +1564,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
                 ...r,
                 status: decision,
                 admin_note: adminNote || null,
+                payout_proof_url:
+                  decision === "paid" ? payoutProofUrl || null : null,
                 processed_by: currentUser.id,
                 processed_at: now,
               }

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.withdrawal_requests (
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'rejected')),
   notes TEXT,
   admin_note TEXT,
+  payout_proof_url TEXT,
   processed_by UUID REFERENCES public.users(id),
   processed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -65,3 +66,7 @@ CREATE POLICY "withdrawal_requests_admin_update" ON public.withdrawal_requests
 -- 7. Grants
 GRANT ALL ON public.payout_credits TO authenticated, service_role;
 GRANT ALL ON public.withdrawal_requests TO authenticated, service_role;
+
+-- Safe idempotent column addition if table already existed
+ALTER TABLE public.withdrawal_requests
+  ADD COLUMN IF NOT EXISTS payout_proof_url TEXT;

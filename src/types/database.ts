@@ -63,6 +63,7 @@ export interface WithdrawalRequest {
   status: WithdrawalStatus;
   notes?: string | null;
   admin_note?: string | null;
+  payout_proof_url?: string | null;
   processed_by?: string | null;
   processed_at?: string | null;
   created_at: string;

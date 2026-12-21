@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Download,
+  Eye,
   FileText,
   Gift,
   Home,
@@ -22,6 +24,7 @@ import {
   Settings,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import {
@@ -36,7 +39,11 @@ import {
   KITTY_PACKAGES,
   type KittyPackage,
 } from "@/lib/packages";
-import type { KycVerification, MemberSubscription } from "@/types/database";
+import type {
+  KycVerification,
+  MemberSubscription,
+  WithdrawalRequest,
+} from "@/types/database";
 import { KittyPaymentModal } from "@/components/KittyPaymentModal";
 import { LinkCardModal } from "@/components/LinkCardModal";
 import { PaymentCalendarCard } from "@/components/PaymentCalendarCard";
@@ -99,6 +106,8 @@ export default function MemberDashboardPage() {
     currentUser?.account_name || ""
   );
   const [editingBank, setEditingBank] = useState(false);
+  const [viewingPayoutProof, setViewingPayoutProof] =
+    useState<WithdrawalRequest | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -1100,25 +1109,36 @@ export default function MemberDashboardPage() {
                               {formatDateTime(w.created_at)} · {w.reference}
                             </p>
                           </div>
-                          <div className="text-right">
+                          <div className="text-right space-y-1">
                             <p className="font-bold text-stone-950 tabular-nums">
                               {formatNairaFromKobo(w.amount_kobo)}
                             </p>
-                            <span
-                              className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                w.status === "paid"
-                                  ? "bg-emerald-50 text-emerald-700"
+                            <div className="flex items-center justify-end gap-2">
+                              <span
+                                className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  w.status === "paid"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : w.status === "rejected"
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-amber-50 text-amber-700"
+                                }`}
+                              >
+                                {w.status === "paid"
+                                  ? "Paid"
                                   : w.status === "rejected"
-                                  ? "bg-red-50 text-red-700"
-                                  : "bg-amber-50 text-amber-700"
-                              }`}
-                            >
-                              {w.status === "paid"
-                                ? "Paid"
-                                : w.status === "rejected"
-                                ? "Refunded"
-                                : "Pending"}
-                            </span>
+                                  ? "Refunded"
+                                  : "Pending"}
+                              </span>
+                              {w.payout_proof_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingPayoutProof(w)}
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#083D2C]/10 px-2 py-0.5 text-[10px] font-bold text-[#083D2C] hover:bg-[#083D2C]/20 cursor-pointer"
+                                >
+                                  <Eye className="h-3 w-3" /> Proof
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))
@@ -1600,6 +1620,70 @@ export default function MemberDashboardPage() {
         receipt={activeReceipt}
         onClose={() => setActiveReceipt(null)}
       />
+
+      {/* MEMBER PAYOUT PROOF VIEW & DOWNLOAD MODAL */}
+      {viewingPayoutProof && viewingPayoutProof.payout_proof_url && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#083D2C] px-5 py-3.5 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5C158]">
+                  Goodluck&apos;s Kitty Payout Proof
+                </p>
+                <p className="text-sm font-bold">
+                  {formatNairaFromKobo(viewingPayoutProof.amount_kobo)} ·{" "}
+                  {viewingPayoutProof.bank_name}
+                </p>
+              </div>
+              <button
+                onClick={() => setViewingPayoutProof(null)}
+                className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-900 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="bg-stone-100 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewingPayoutProof.payout_proof_url}
+                alt="Payout transfer proof"
+                className="mx-auto max-h-[58vh] rounded-xl object-contain shadow-sm"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-5 py-3.5 text-xs">
+              <div className="text-stone-500">
+                <p className="font-semibold text-stone-900">
+                  {viewingPayoutProof.account_name} (
+                  {viewingPayoutProof.nuban_account_number})
+                </p>
+                <p className="font-mono text-[11px]">
+                  {viewingPayoutProof.reference}
+                  {viewingPayoutProof.admin_note
+                    ? ` · ${viewingPayoutProof.admin_note}`
+                    : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingPayoutProof(null)}
+                  className="rounded-lg border border-stone-300 px-3.5 py-2 font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                <a
+                  href={viewingPayoutProof.payout_proof_url}
+                  download={`goodlucks-kitty-payout-${viewingPayoutProof.reference}.jpg`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#083D2C] px-4 py-2 font-bold text-white hover:bg-[#063022]"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#E5C158]" />
+                  Download Proof
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
