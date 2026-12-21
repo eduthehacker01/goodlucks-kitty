@@ -1,17 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Building2,
-  CheckCircle2,
-  CreditCard,
-  Loader2,
-  Lock,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { Building2, Check, CheckCircle2, Copy, X } from "lucide-react";
 import { formatNairaFromKobo, generateTransactionRef } from "@/lib/format";
-import type { KittyPackage } from "@/lib/packages";
+import { GOODLUCK_BANK_ACCOUNT, type KittyPackage } from "@/lib/packages";
 import type {
   LinkedCard,
   MemberSubscription,
@@ -46,424 +38,177 @@ export function KittyPaymentModal({
   subscription,
   pkg,
   user,
-  linkedCards = [],
   onPaymentComplete,
-  onShowReceipt,
 }: KittyPaymentModalProps) {
-  const defaultCard =
-    linkedCards.find((c) => c.is_default) || linkedCards[0] || null;
   const remainingUnits = Math.max(1, pkg.durationUnits - subscription.units_paid);
   const presets =
     pkg.frequency === "daily"
-      ? [1, 7, 14, 30]
+      ? [1, 5, 10, 30]
       : pkg.frequency === "monthly"
       ? [1, 2, 3, 6]
       : [1, 2, 4, 8];
 
   const [units, setUnits] = useState<number>(presets[0]);
-  const [method, setMethod] = useState<PaymentMethod>("paystack_card");
-  const [useLinkedCard, setUseLinkedCard] = useState<boolean>(Boolean(defaultCard));
-  const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState("");
-  const [step, setStep] = useState<"configure" | "confirm">("configure");
-  const [pendingRef, setPendingRef] = useState("");
+  const [senderName, setSenderName] = useState<string>(user.full_name);
+  const [bankRef, setBankRef] = useState<string>("");
+  const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
   const safeUnits = Math.min(Math.max(1, units), remainingUnits);
   const totalKobo = safeUnits * pkg.rateKobo;
 
-  const handleStartPayment = async () => {
-    setError("");
-
-    // 1-Click Linked Card Charge via Paystack Charge Authorization API
-    if (method === "paystack_card" && useLinkedCard && defaultCard) {
-      setProcessing(true);
-      try {
-        const res = await fetch("/api/paystack/charge-authorization", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: user.email,
-            amountKobo: totalKobo,
-            authorizationCode: defaultCard.authorization_code,
-            metadata: {
-              subscription_id: subscription.id,
-              package_id: pkg.id,
-              units_covered: safeUnits,
-            },
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.verified) {
-          throw new Error(data.error || "Could not charge linked card.");
-        }
-
-        onPaymentComplete({
-          unitsCovered: safeUnits,
-          amountKobo: totalKobo,
-          paymentMethod: "paystack_card",
-          reference: data.reference,
-          receiptNumber: data.receiptNumber,
-          status: "success",
-          notes: `Charged linked ${defaultCard.brand} •••• ${defaultCard.last4}`,
-        });
-        onClose();
-        onShowReceipt({
-          receiptNumber: data.receiptNumber,
-          transactionRef: data.reference,
-          memberName: user.full_name,
-          memberEmail: user.email,
-          circleName: `Goodluck's Kitty — ${pkg.name} (${safeUnits} ${pkg.unitLabel}${safeUnits > 1 ? "s" : ""})`,
-          roundNumber: subscription.units_paid + safeUnits,
-          amountKobo: totalKobo,
-          penaltyKobo: 0,
-          channel: `${defaultCard.brand} •••• ${defaultCard.last4}`,
-          paidAt: data.paidAt,
-          type: "contribution",
-        });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Card charge failed.");
-      } finally {
-        setProcessing(false);
-      }
-      return;
-    }
-
-    if (method === "manual_transfer") {
-      const ref = generateTransactionRef("MAN");
-      const receipt = generateTransactionRef("RCP");
-      onPaymentComplete({
-        unitsCovered: safeUnits,
-        amountKobo: totalKobo,
-        paymentMethod: "manual_transfer",
-        reference: ref,
-        receiptNumber: receipt,
-        status: "pending",
-        notes: "Member reported manual bank transfer — awaiting Admin confirmation",
-      });
-      setStep("configure");
-      onClose();
-      return;
-    }
-
-    setProcessing(true);
-    try {
-      const res = await fetch("/api/paystack/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: user.email,
-          amountKobo: totalKobo,
-          circleId: subscription.id,
-          circleName: `Goodluck's Kitty — ${pkg.name}`,
-          roundNumber: subscription.units_paid + safeUnits,
-          userId: user.id,
-          channel: method,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not initialize payment.");
-
-      if (data.mode === "live" && data.authorization_url) {
-        window.location.href = data.authorization_url;
-        return;
-      }
-
-      setPendingRef(data.reference);
-      setStep("confirm");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Payment error.");
-    } finally {
-      setProcessing(false);
-    }
+  const handleCopyAccount = () => {
+    navigator.clipboard?.writeText(GOODLUCK_BANK_ACCOUNT.accountNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleVerifyPayment = async () => {
-    setError("");
-    setProcessing(true);
-    try {
-      const channelName =
-        method === "paystack_card"
-          ? "card"
-          : method === "paystack_transfer"
-          ? "bank_transfer"
-          : "ussd";
-
-      const res = await fetch("/api/paystack/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reference: pendingRef,
-          amountKobo: totalKobo,
-          channel: channelName,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.verified) {
-        throw new Error(data.error || "Verification failed.");
-      }
-
-      onPaymentComplete({
-        unitsCovered: safeUnits,
-        amountKobo: totalKobo,
-        paymentMethod: method,
-        reference: data.reference,
-        receiptNumber: data.receiptNumber,
-        status: "success",
-      });
-
-      setStep("configure");
-      onClose();
-
-      onShowReceipt({
-        receiptNumber: data.receiptNumber,
-        transactionRef: data.reference,
-        memberName: user.full_name,
-        memberEmail: user.email,
-        circleName: `Goodluck's Kitty — ${pkg.name} (${safeUnits} ${pkg.unitLabel}${safeUnits > 1 ? "s" : ""})`,
-        roundNumber: subscription.units_paid + safeUnits,
-        amountKobo: totalKobo,
-        penaltyKobo: 0,
-        channel: channelName,
-        paidAt: data.paidAt,
-        type: "contribution",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Verification error.");
-    } finally {
-      setProcessing(false);
-    }
+  const handleSubmitTransfer = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ref = bankRef.trim() || generateTransactionRef("TRF");
+    const receipt = generateTransactionRef("RCP");
+    onPaymentComplete({
+      unitsCovered: safeUnits,
+      amountKobo: totalKobo,
+      paymentMethod: "manual_transfer",
+      reference: ref,
+      receiptNumber: receipt,
+      status: "pending",
+      notes: `Bank transfer from ${senderName.trim() || user.full_name} — awaiting Admin alert confirmation`,
+    });
+    setBankRef("");
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between bg-[#0a4d2a] px-6 py-4 text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between bg-[#083D2C] px-6 py-4 text-white">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#f5d67a]">
-              Goodluck&apos;s Kitty Payment
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5C158]">
+              Direct Bank Transfer · 0% Fee
             </p>
-            <h3 className="text-base font-extrabold">
-              {pkg.name} ({pkg.frequency === "daily" ? "Daily" : "Weekly"})
-            </h3>
+            <h3 className="text-sm font-bold">{pkg.name}</h3>
           </div>
           <button
-            onClick={() => {
-              setStep("configure");
-              onClose();
-            }}
+            onClick={onClose}
             className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-900 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6">
-          {error && (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-              {error}
+        <form onSubmit={handleSubmitTransfer} className="p-6 space-y-4">
+          {/* Units Selector */}
+          <div>
+            <label className="block text-xs font-semibold text-stone-700">
+              How many {pkg.unitLabel}s are you paying for?
+            </label>
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              {presets.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setUnits(Math.min(n, remainingUnits))}
+                  className={`rounded-lg border py-2 text-xs font-semibold transition cursor-pointer ${
+                    safeUnits === n
+                      ? "border-[#083D2C] bg-[#083D2C] text-white"
+                      : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
+                  }`}
+                >
+                  {n} {pkg.unitLabel}
+                  {n > 1 ? "s" : ""}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
 
-          {step === "configure" ? (
-            <>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                  How many {pkg.unitLabel}s are you paying for?
-                </label>
-                <div className="mt-2 grid grid-cols-4 gap-2">
-                  {presets.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setUnits(Math.min(n, remainingUnits))}
-                      className={`rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
-                        safeUnits === n
-                          ? "border-[#0a4d2a] bg-[#0a4d2a] text-white"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {n} {pkg.unitLabel}
-                      {n > 1 ? "s" : ""}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-2.5 flex items-center gap-2">
-                  <span className="text-xs text-slate-500">Custom {pkg.unitLabel}s:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={remainingUnits}
-                    value={safeUnits}
-                    onChange={(e) => setUnits(Number(e.target.value) || 1)}
-                    className="w-24 rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-bold text-slate-900"
-                  />
-                  <span className="text-xs text-slate-400">
-                    ({remainingUnits} remaining)
-                  </span>
-                </div>
-              </div>
+          {/* Total Payable */}
+          <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-[#FAFAF8] px-4 py-3">
+            <span className="text-xs font-semibold text-stone-600">
+              Amount to Transfer ({safeUnits} ×{" "}
+              {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")})
+            </span>
+            <span className="text-xl font-extrabold text-[#083D2C] tabular-nums">
+              {formatNairaFromKobo(totalKobo)}
+            </span>
+          </div>
 
-              <div className="mt-4 rounded-xl border border-[#d4af37]/60 bg-[#f7f5e9] p-4">
-                <div className="flex items-center justify-between text-xs text-slate-600">
-                  <span>
-                    {safeUnits} × {formatNairaFromKobo(pkg.rateKobo)}/{pkg.unitLabel}
-                  </span>
-                  <span className="font-bold text-[#0a4d2a]">Zero Extra Charges</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between border-t border-[#d4af37]/30 pt-2">
-                  <span className="text-sm font-bold text-slate-900">Amount to Pay</span>
-                  <span className="text-2xl font-black text-[#0a4d2a]">
-                    {formatNairaFromKobo(totalKobo)}
-                  </span>
-                </div>
-              </div>
-
-              <p className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-500">
-                Payment Method
-              </p>
-              <div className="mt-2 space-y-2">
-                {defaultCard && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod("paystack_card");
-                      setUseLinkedCard(true);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
-                      method === "paystack_card" && useLinkedCard
-                        ? "border-[#0a4d2a] bg-emerald-50 ring-1 ring-[#0a4d2a]"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                        method === "paystack_card" && useLinkedCard
-                          ? "bg-[#0a4d2a] text-[#f5d67a]"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <CreditCard className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        1-Click: {defaultCard.brand} •••• {defaultCard.last4}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {defaultCard.bank_name} · Instant charge via linked card
-                      </p>
-                    </div>
-                  </button>
-                )}
-                {[
-                  {
-                    id: "paystack_card" as PaymentMethod,
-                    icon: CreditCard,
-                    title: defaultCard ? "Pay with another Debit Card" : "Card Payment (Paystack)",
-                    sub: "Instant confirmation & digital receipt",
-                  },
-                  {
-                    id: "paystack_transfer" as PaymentMethod,
-                    icon: Building2,
-                    title: "Bank Transfer (Paystack Virtual Account)",
-                    sub: user.virtual_account_number
-                      ? `${user.virtual_account_bank} • ${user.virtual_account_number}`
-                      : "Instant transfer verification",
-                  },
-                  {
-                    id: "paystack_ussd" as PaymentMethod,
-                    icon: Smartphone,
-                    title: "USSD (*737#, *919#, *901#)",
-                    sub: "Pay directly from your mobile line",
-                  },
-                  {
-                    id: "manual_transfer" as PaymentMethod,
-                    icon: CheckCircle2,
-                    title: "Manual Bank Transfer (Admin Confirms)",
-                    sub: "Submit transfer for Goodluck's Kitty Admin approval",
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setMethod(opt.id);
-                      setUseLinkedCard(false);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
-                      method === opt.id && !(opt.id === "paystack_card" && useLinkedCard)
-                        ? "border-[#0a4d2a] bg-emerald-50 ring-1 ring-[#0a4d2a]"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                        method === opt.id
-                          ? "bg-[#0a4d2a] text-[#f5d67a]"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <opt.icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{opt.title}</p>
-                      <p className="text-[11px] text-slate-500">{opt.sub}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
+          {/* Official Goodluck's Kitty Bank Details */}
+          <div className="rounded-xl border border-[#083D2C]/25 bg-emerald-50/50 p-4">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#083D2C]">
+              <Building2 className="h-3.5 w-3.5" /> Official Goodluck&apos;s Kitty Account
+            </div>
+            <p className="mt-2 text-xs font-semibold text-stone-700">
+              {GOODLUCK_BANK_ACCOUNT.bankName}
+            </p>
+            <div className="mt-1 flex items-center justify-between">
+              <span className="font-mono text-lg font-extrabold tracking-wider text-stone-950">
+                {GOODLUCK_BANK_ACCOUNT.accountNumber}
+              </span>
               <button
                 type="button"
-                disabled={processing}
-                onClick={handleStartPayment}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a4d2a] py-3 text-sm font-bold text-white hover:bg-emerald-900 disabled:opacity-60 cursor-pointer"
+                onClick={handleCopyAccount}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#083D2C] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
-                {processing ? (
+                {copied ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Processing...
+                    <Check className="h-3 w-3 text-[#E5C158]" /> Copied
                   </>
                 ) : (
                   <>
-                    <Lock className="h-4 w-4 text-[#f5d67a]" />
-                    {method === "manual_transfer"
-                      ? `Submit Transfer (${formatNairaFromKobo(totalKobo)})`
-                      : `Pay ${formatNairaFromKobo(totalKobo)} Now`}
-                  </>
-                )}
-              </button>
-            </>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-[#f7f5e9] p-5 text-center">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#0a4d2a]">
-                Confirm Paystack Payment
-              </p>
-              <p className="mt-2 text-2xl font-black text-[#0a4d2a]">
-                {formatNairaFromKobo(totalKobo)}
-              </p>
-              <p className="mt-1 font-mono text-xs text-slate-600">
-                Ref: {pendingRef}
-              </p>
-              <button
-                type="button"
-                disabled={processing}
-                onClick={handleVerifyPayment}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a4d2a] py-3 text-sm font-bold text-white hover:bg-emerald-900 cursor-pointer"
-              >
-                {processing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Verifying...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4 text-[#f5d67a]" /> Authorize &amp; Credit My Balance
+                    <Copy className="h-3 w-3" /> Copy
                   </>
                 )}
               </button>
             </div>
-          )}
-        </div>
+            <p className="mt-1 text-xs font-bold text-stone-800">
+              Account Name: {GOODLUCK_BANK_ACCOUNT.accountName}
+            </p>
+          </div>
+
+          {/* Sender Confirmation Fields */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-stone-700">
+                Sender Account Name
+              </label>
+              <input
+                type="text"
+                required
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder="Name on your bank alert"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-[#083D2C] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700">
+                Bank Ref / Narration (Optional)
+              </label>
+              <input
+                type="text"
+                value={bankRef}
+                onChange={(e) => setBankRef(e.target.value)}
+                placeholder="e.g. OPay / GTB ref"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-[#083D2C] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-3 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4 text-[#E5C158]" />
+            I Have Sent {formatNairaFromKobo(totalKobo)} (Notify Admin)
+          </button>
+
+          <p className="text-center text-[11px] text-stone-500">
+            Your balance updates automatically once Goodluck&apos;s Kitty Admin confirms your bank alert.
+          </p>
+        </form>
       </div>
     </div>
   );

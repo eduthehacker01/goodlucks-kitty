@@ -42,6 +42,7 @@ interface AjoContextValue {
   currentUser: UserProfile | null;
   isHydrated: boolean;
   isLiveSupabase: boolean;
+  packageParticipantCounts: Record<string, number>;
 
   login: (email: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
   signUp: (params: {
@@ -92,6 +93,7 @@ interface AjoContextValue {
   }) => { ok: boolean; error?: string };
   reviewKyc: (kycId: string, decision: "verified" | "rejected", reason?: string) => void;
   toggleUserSuspension: (userId: string) => void;
+  assignSubscriptionSlot: (subscriptionId: string, slotNumber: number) => void;
   resetDemoData: () => void;
 }
 
@@ -117,10 +119,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
   );
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [livePackageCounts, setLivePackageCounts] = useState<Record<string, number>>({});
 
   const loadSupabaseData = useCallback(async (uid: string) => {
     const supabase = createClient();
     if (!supabase) return;
+
+    // Fetch live aggregate Cash Thrift participant counts
+    try {
+      const countRes = await fetch("/api/thrift-counts");
+      if (countRes.ok) {
+        const json = await countRes.json();
+        if (json?.counts) setLivePackageCounts(json.counts);
+      }
+    } catch {
+      // ignore
+    }
 
     const { data: profile } = await supabase
       .from("users")
@@ -1192,6 +1206,41 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     [currentUser, isLiveSupabase, state.users, writeAudit]
   );
 
+  const packageParticipantCounts = useMemo(() => {
+    if (isLiveSupabase && Object.keys(livePackageCounts).length > 0) {
+      return livePackageCounts;
+    }
+    const counts: Record<string, number> = {};
+    for (const s of state.subscriptions) {
+      if (s.status === "active") {
+        counts[s.package_id] = (counts[s.package_id] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [isLiveSupabase, livePackageCounts, state.subscriptions]);
+
+  const assignSubscriptionSlot = useCallback(
+    (subscriptionId: string, slotNumber: number) => {
+      if (!currentUser || currentUser.role !== "admin") return;
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("member_subscriptions")
+            .update({ slot_number: slotNumber })
+            .eq("id", subscriptionId);
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        subscriptions: prev.subscriptions.map((s) =>
+          s.id === subscriptionId ? { ...s, slot_number: slotNumber } : s
+        ),
+      }));
+    },
+    [currentUser, isLiveSupabase]
+  );
+
   const resetDemoData = useCallback(() => {
     if (isLiveSupabase) return;
     setState(INITIAL_SEED_STATE);
@@ -1204,6 +1253,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       isHydrated,
       isLiveSupabase,
+      packageParticipantCounts,
       login,
       signUp,
       logout,
@@ -1220,6 +1270,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       adminLogOfflinePayment,
       reviewKyc,
       toggleUserSuspension,
+      assignSubscriptionSlot,
       resetDemoData,
     }),
     [
@@ -1227,6 +1278,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       isHydrated,
       isLiveSupabase,
+      packageParticipantCounts,
       login,
       signUp,
       logout,
@@ -1243,6 +1295,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       adminLogOfflinePayment,
       reviewKyc,
       toggleUserSuspension,
+      assignSubscriptionSlot,
       resetDemoData,
     ]
   );

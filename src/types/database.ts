@@ -47,6 +47,7 @@ export interface MemberSubscription {
   start_date: string;
   units_paid: number; // number of days or weeks paid so far
   total_paid_kobo: number;
+  slot_number?: number | null; // Cash Thrift payout slot (#1-#10 Daily, #1-#20 Weekly, #1-#12 Monthly)
   created_at: string;
 }
 

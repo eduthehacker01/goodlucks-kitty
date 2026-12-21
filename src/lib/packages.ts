@@ -3,7 +3,9 @@ export type PackageCategory =
   | "weekly_52"
   | "six_month"
   | "provision"
-  | "goodys_cash";
+  | "cash_daily"
+  | "cash_weekly"
+  | "cash_monthly";
 
 export type PackageFrequency = "daily" | "weekly" | "monthly";
 
@@ -18,11 +20,19 @@ export interface KittyPackage {
   totalTargetKobo: number;
   unitLabel: string; // "day" | "week" | "month"
   cycleLabel: string;
-  altRatesNote?: string; // e.g. "₦4,000 Weekly | ₦16,000 Monthly"
+  altRatesNote?: string;
   registrationFeeKobo?: number;
+  participantsRequired?: number; // 10 for Daily Cash Thrift, 20 for Weekly, 12 for Monthly
   items: string[];
   whatsappText: string;
 }
+
+export const GOODLUCK_BANK_ACCOUNT = {
+  bankName: "Bank Name (Update with Goodluck's Bank)",
+  accountNumber: "0000000000",
+  accountName: "GOODLUCK'S KITTY",
+  note: "Transfer directly to Goodluck's Kitty official bank account above, then click 'I Have Sent the Transfer' so Admin can confirm your bank alert and credit your balance.",
+};
 
 export interface GoodysCashTier {
   id: string;
@@ -334,233 +344,271 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   // =========================================================================
   {
     id: "pkg-cash-daily-30k",
-    name: "Cash Thrift Daily — ₦30,000",
-    category: "goodys_cash",
+    name: "Daily Cash Thrift — Pack ₦30,000",
+    category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
     rateKobo: 65000, // ₦650/day
-    durationUnits: 50, // 10 cycles x 5 days
-    totalTargetKobo: 3000000, // ₦30,000 payout
+    durationUnits: 50,
+    totalTargetKobo: 3000000,
     unitLabel: "day",
-    cycleLabel: "Cash Thrift Daily · 10 Participants · Reg ₦500",
+    cycleLabel: "Daily Cash Thrift · 10 People · Reg ₦500",
     registrationFeeKobo: 50000,
+    participantsRequired: 10,
     items: [
       "₦650 everyday for 5 days (₦3,250 per round)",
-      "10 Participants per circle · Reg fee: ₦500",
-      "Cash Payout: ₦30,000",
+      "10 Participants complete the ₦30,000 payout pot",
+      "Registration fee: ₦500",
     ],
     whatsappText: "I want Goody's Savings Daily Plan: ₦650/day to pack ₦30,000",
   },
   {
     id: "pkg-cash-daily-50k",
-    name: "Cash Thrift Daily — ₦50,000",
-    category: "goodys_cash",
+    name: "Daily Cash Thrift — Pack ₦50,000",
+    category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
-    rateKobo: 105000, // ₦1,050/day
+    rateKobo: 105000,
     durationUnits: 50,
-    totalTargetKobo: 5000000, // ₦50,000 payout
+    totalTargetKobo: 5000000,
     unitLabel: "day",
-    cycleLabel: "Cash Thrift Daily · 10 Participants · Reg ₦500",
+    cycleLabel: "Daily Cash Thrift · 10 People · Reg ₦500",
     registrationFeeKobo: 50000,
+    participantsRequired: 10,
     items: [
       "₦1,050 everyday for 5 days (₦5,250 per round)",
-      "10 Participants per circle · Reg fee: ₦500",
-      "Cash Payout: ₦50,000",
+      "10 Participants complete the ₦50,000 payout pot",
+      "Registration fee: ₦500",
     ],
     whatsappText: "I want Goody's Savings Daily Plan: ₦1,050/day to pack ₦50,000",
   },
   {
     id: "pkg-cash-daily-65k",
-    name: "Cash Thrift Daily — ₦65,000",
-    category: "goodys_cash",
+    name: "Daily Cash Thrift — Pack ₦65,000",
+    category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
-    rateKobo: 135000, // ₦1,350/day
+    rateKobo: 135000,
     durationUnits: 50,
-    totalTargetKobo: 6500000, // ₦65,000 payout
+    totalTargetKobo: 6500000,
     unitLabel: "day",
-    cycleLabel: "Cash Thrift Daily · 10 Participants · Reg ₦500",
+    cycleLabel: "Daily Cash Thrift · 10 People · Reg ₦500",
     registrationFeeKobo: 50000,
+    participantsRequired: 10,
     items: [
       "₦1,350 everyday for 5 days (₦6,750 per round)",
-      "10 Participants per circle · Reg fee: ₦500",
-      "Cash Payout: ₦65,000",
+      "10 Participants complete the ₦65,000 payout pot",
+      "Registration fee: ₦500",
     ],
     whatsappText: "I want Goody's Savings Daily Plan: ₦1,350/day to pack ₦65,000",
   },
   {
     id: "pkg-cash-weekly-50k",
-    name: "Cash Thrift Weekly — ₦50,000",
-    category: "goodys_cash",
+    name: "Weekly Cash Thrift — Pack ₦50,000",
+    category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
-    rateKobo: 270000, // ₦2,700 Every Saturday
+    rateKobo: 270000,
     durationUnits: 20,
     totalTargetKobo: 5000000,
     unitLabel: "week",
-    cycleLabel: "Cash Thrift Weekly · 20 Participants · Reg ₦1,000",
+    cycleLabel: "Weekly Cash Thrift · 20 People · Every Saturday · Reg ₦1,000",
     registrationFeeKobo: 100000,
+    participantsRequired: 20,
     items: [
       "₦2,700 Every Saturday",
-      "20 Participants per circle · Reg fee: ₦1,000",
-      "Cash Payout: ₦50,000",
+      "20 Participants complete the ₦50,000 payout pot",
+      "Registration fee: ₦1,000",
     ],
     whatsappText: "I want Goody's Savings Weekly Plan: ₦2,700/Sat to pack ₦50,000",
   },
   {
     id: "pkg-cash-weekly-70k",
-    name: "Cash Thrift Weekly — ₦70,000",
-    category: "goodys_cash",
+    name: "Weekly Cash Thrift — Pack ₦70,000",
+    category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
-    rateKobo: 370000, // ₦3,700 Every Saturday
+    rateKobo: 370000,
     durationUnits: 20,
     totalTargetKobo: 7000000,
     unitLabel: "week",
-    cycleLabel: "Cash Thrift Weekly · 20 Participants · Reg ₦1,000",
+    cycleLabel: "Weekly Cash Thrift · 20 People · Every Saturday · Reg ₦1,000",
     registrationFeeKobo: 100000,
+    participantsRequired: 20,
     items: [
       "₦3,700 Every Saturday",
-      "20 Participants per circle · Reg fee: ₦1,000",
-      "Cash Payout: ₦70,000",
+      "20 Participants complete the ₦70,000 payout pot",
+      "Registration fee: ₦1,000",
     ],
     whatsappText: "I want Goody's Savings Weekly Plan: ₦3,700/Sat to pack ₦70,000",
   },
   {
     id: "pkg-cash-weekly-90k",
-    name: "Cash Thrift Weekly — ₦90,000",
-    category: "goodys_cash",
+    name: "Weekly Cash Thrift — Pack ₦90,000",
+    category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
-    rateKobo: 475000, // ₦4,750 Every Saturday
+    rateKobo: 475000,
     durationUnits: 20,
     totalTargetKobo: 9000000,
     unitLabel: "week",
-    cycleLabel: "Cash Thrift Weekly · 20 Participants · Reg ₦1,000",
+    cycleLabel: "Weekly Cash Thrift · 20 People · Every Saturday · Reg ₦1,000",
     registrationFeeKobo: 100000,
+    participantsRequired: 20,
     items: [
       "₦4,750 Every Saturday",
-      "20 Participants per circle · Reg fee: ₦1,000",
-      "Cash Payout: ₦90,000",
+      "20 Participants complete the ₦90,000 payout pot",
+      "Registration fee: ₦1,000",
     ],
     whatsappText: "I want Goody's Savings Weekly Plan: ₦4,750/Sat to pack ₦90,000",
   },
   {
     id: "pkg-cash-weekly-110k",
-    name: "Cash Thrift Weekly — ₦110,000",
-    category: "goodys_cash",
+    name: "Weekly Cash Thrift — Pack ₦110,000",
+    category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
-    rateKobo: 600000, // ₦6,000 Every Saturday
+    rateKobo: 600000,
     durationUnits: 20,
     totalTargetKobo: 11000000,
     unitLabel: "week",
-    cycleLabel: "Cash Thrift Weekly · 20 Participants · Reg ₦1,000",
+    cycleLabel: "Weekly Cash Thrift · 20 People · Every Saturday · Reg ₦1,000",
     registrationFeeKobo: 100000,
+    participantsRequired: 20,
     items: [
       "₦6,000 Every Saturday",
-      "20 Participants per circle · Reg fee: ₦1,000",
-      "Cash Payout: ₦110,000",
+      "20 Participants complete the ₦110,000 payout pot",
+      "Registration fee: ₦1,000",
     ],
     whatsappText: "I want Goody's Savings Weekly Plan: ₦6,000/Sat to pack ₦110,000",
   },
   {
     id: "pkg-cash-monthly-120k",
-    name: "Cash Thrift Monthly — ₦120,000",
-    category: "goodys_cash",
+    name: "Monthly Cash Thrift — Pack ₦120,000",
+    category: "cash_monthly",
     frequency: "monthly",
-    badge: "12 PARTICIPANTS",
-    rateKobo: 1050000, // ₦10,500 Every 30th
+    badge: "12 PARTICIPANTS (JAN–DEC)",
+    rateKobo: 1050000,
     durationUnits: 12,
     totalTargetKobo: 12000000,
     unitLabel: "month",
-    cycleLabel: "Cash Thrift Monthly · 12 Participants · Reg ₦2,000",
+    cycleLabel: "Monthly Cash Thrift · 12 People (Jan–Dec) · Reg ₦2,000",
     registrationFeeKobo: 200000,
+    participantsRequired: 12,
     items: [
-      "₦10,500 Every 30th of the month",
-      "12 Participants per circle · Reg fee: ₦2,000",
-      "Cash Payout: ₦120,000",
+      "₦10,500 Every 30th of the month (Jan to Dec)",
+      "12 Participants complete the ₦120,000 payout pot",
+      "Registration fee: ₦2,000",
     ],
     whatsappText: "I want Goody's Savings Monthly Plan: ₦10,500 to pack ₦120,000",
   },
   {
     id: "pkg-cash-monthly-240k",
-    name: "Cash Thrift Monthly — ₦240,000",
-    category: "goodys_cash",
+    name: "Monthly Cash Thrift — Pack ₦240,000",
+    category: "cash_monthly",
     frequency: "monthly",
-    badge: "12 PARTICIPANTS",
+    badge: "12 PARTICIPANTS (JAN–DEC)",
     rateKobo: 2070000,
     durationUnits: 12,
     totalTargetKobo: 24000000,
     unitLabel: "month",
-    cycleLabel: "Cash Thrift Monthly · 12 Participants · Reg ₦2,000",
+    cycleLabel: "Monthly Cash Thrift · 12 People (Jan–Dec) · Reg ₦2,000",
     registrationFeeKobo: 200000,
+    participantsRequired: 12,
     items: [
-      "₦20,700 Every 30th of the month",
-      "12 Participants per circle · Reg fee: ₦2,000",
-      "Cash Payout: ₦240,000",
+      "₦20,700 Every 30th of the month (Jan to Dec)",
+      "12 Participants complete the ₦240,000 payout pot",
+      "Registration fee: ₦2,000",
     ],
     whatsappText: "I want Goody's Savings Monthly Plan: ₦20,700 to pack ₦240,000",
   },
   {
     id: "pkg-cash-monthly-360k",
-    name: "Cash Thrift Monthly — ₦360,000",
-    category: "goodys_cash",
+    name: "Monthly Cash Thrift — Pack ₦360,000",
+    category: "cash_monthly",
     frequency: "monthly",
-    badge: "12 PARTICIPANTS",
+    badge: "12 PARTICIPANTS (JAN–DEC)",
     rateKobo: 3070000,
     durationUnits: 12,
     totalTargetKobo: 36000000,
     unitLabel: "month",
-    cycleLabel: "Cash Thrift Monthly · 12 Participants · Reg ₦2,000",
+    cycleLabel: "Monthly Cash Thrift · 12 People (Jan–Dec) · Reg ₦2,000",
     registrationFeeKobo: 200000,
+    participantsRequired: 12,
     items: [
-      "₦30,700 Every 30th of the month",
-      "12 Participants per circle · Reg fee: ₦2,000",
-      "Cash Payout: ₦360,000",
+      "₦30,700 Every 30th of the month (Jan to Dec)",
+      "12 Participants complete the ₦360,000 payout pot",
+      "Registration fee: ₦2,000",
     ],
     whatsappText: "I want Goody's Savings Monthly Plan: ₦30,700 to pack ₦360,000",
   },
   {
     id: "pkg-cash-monthly-480k",
-    name: "Cash Thrift Monthly — ₦480,000",
-    category: "goodys_cash",
+    name: "Monthly Cash Thrift — Pack ₦480,000",
+    category: "cash_monthly",
     frequency: "monthly",
-    badge: "12 PARTICIPANTS",
+    badge: "12 PARTICIPANTS (JAN–DEC)",
     rateKobo: 4080000,
     durationUnits: 12,
     totalTargetKobo: 48000000,
     unitLabel: "month",
-    cycleLabel: "Cash Thrift Monthly · 12 Participants · Reg ₦2,000",
+    cycleLabel: "Monthly Cash Thrift · 12 People (Jan–Dec) · Reg ₦2,000",
     registrationFeeKobo: 200000,
+    participantsRequired: 12,
     items: [
-      "₦40,800 Every 30th of the month",
-      "12 Participants per circle · Reg fee: ₦2,000",
-      "Cash Payout: ₦480,000",
+      "₦40,800 Every 30th of the month (Jan to Dec)",
+      "12 Participants complete the ₦480,000 payout pot",
+      "Registration fee: ₦2,000",
     ],
     whatsappText: "I want Goody's Savings Monthly Plan: ₦40,800 to pack ₦480,000",
   },
   {
     id: "pkg-cash-monthly-600k",
-    name: "Cash Thrift Monthly — ₦600,000",
-    category: "goodys_cash",
+    name: "Monthly Cash Thrift — Pack ₦600,000",
+    category: "cash_monthly",
     frequency: "monthly",
-    badge: "12 PARTICIPANTS",
+    badge: "12 PARTICIPANTS (JAN–DEC)",
     rateKobo: 5100000,
     durationUnits: 12,
     totalTargetKobo: 60000000,
     unitLabel: "month",
-    cycleLabel: "Cash Thrift Monthly · 12 Participants · Reg ₦2,000",
+    cycleLabel: "Monthly Cash Thrift · 12 People (Jan–Dec) · Reg ₦2,000",
     registrationFeeKobo: 200000,
+    participantsRequired: 12,
     items: [
-      "₦51,000 Every 30th of the month",
-      "12 Participants per circle · Reg fee: ₦2,000",
-      "Cash Payout: ₦600,000",
+      "₦51,000 Every 30th of the month (Jan to Dec)",
+      "12 Participants complete the ₦600,000 payout pot",
+      "Registration fee: ₦2,000",
     ],
     whatsappText: "I want Goody's Savings Monthly Plan: ₦51,000 to pack ₦600,000",
   },
 ];
+
+export const MONTHS_JAN_TO_DEC = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export function formatSlotLabel(
+  pkg: KittyPackage,
+  slotNumber?: number | null
+): string {
+  if (!slotNumber) return "Slot Pending Admin Assignment";
+  if (pkg.category === "cash_monthly" && slotNumber >= 1 && slotNumber <= 12) {
+    return `Slot #${slotNumber} of 12 (${MONTHS_JAN_TO_DEC[slotNumber - 1]})`;
+  }
+  return `Slot #${slotNumber} of ${pkg.participantsRequired || 10}`;
+}
 
 // ===========================================================================
 // 5. GOODY'S SAVINGS — CASH THRIFT PLANS ("Save Small, Pack Big!") — Flyer 5

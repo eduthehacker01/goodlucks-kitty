@@ -9,11 +9,13 @@ import { KITTY_PACKAGES, type PackageCategory } from "@/lib/packages";
 import { formatNairaFromKobo } from "@/lib/format";
 
 const SCHEME_OPTIONS: { id: PackageCategory; label: string }[] = [
-  { id: "daily_annual", label: "Daily Annual Foodstuff (350 Days)" },
-  { id: "weekly_52", label: "Weekly Foodstuff (52 Weeks)" },
-  { id: "six_month", label: "6-Month Foodstuffs (Jan 1 – June 30)" },
+  { id: "cash_daily", label: "Goody's Cash Thrift — Daily (10 People · Reg ₦500)" },
+  { id: "cash_weekly", label: "Goody's Cash Thrift — Weekly (20 People · Reg ₦1,000)" },
+  { id: "cash_monthly", label: "Goody's Cash Thrift — Monthly (12 People · Jan–Dec · Reg ₦2,000)" },
+  { id: "daily_annual", label: "Foodstuff — Daily Annual (350 Days)" },
+  { id: "weekly_52", label: "Foodstuff — Weekly (52 Weeks)" },
+  { id: "six_month", label: "Foodstuff — 6-Month Plan (Jan 1 – June 30)" },
   { id: "provision", label: "End-of-Year Provision (12 Months)" },
-  { id: "goodys_cash", label: "Goody's Cash Thrift (Daily / Weekly / Monthly)" },
 ];
 
 export default function RegisterPage() {
@@ -24,8 +26,8 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [location, setLocation] = useState("Umuahia, Abia State");
   const [selectedCategory, setSelectedCategory] =
-    useState<PackageCategory>("daily_annual");
-  const [selectedPackageId, setSelectedPackageId] = useState("pkg-daily-standard");
+    useState<PackageCategory>("cash_daily");
+  const [selectedPackageId, setSelectedPackageId] = useState("pkg-cash-daily-30k");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -97,7 +99,7 @@ export default function RegisterPage() {
             Create your account
           </h1>
           <p className="mt-1 text-xs text-stone-500">
-            Pick your savings type below — Foodstuff, Provision, or Cash Thrift.
+            Pick Cash Thrift (Daily, Weekly, or Monthly) or Foodstuff / Provision savings.
           </p>
 
           {error && (
@@ -163,7 +165,7 @@ export default function RegisterPage() {
               />
             </div>
 
-            {/* STEP 1: CHOOSE SAVINGS TYPE (5 CLEAN OPTIONS) */}
+            {/* STEP 1: CHOOSE SAVINGS TYPE */}
             <div>
               <label className="block text-xs font-semibold text-stone-700">
                 1. Savings Type
@@ -183,7 +185,7 @@ export default function RegisterPage() {
               </select>
             </div>
 
-            {/* STEP 2: CHOOSE SPECIFIC PACKAGE IN THAT TYPE */}
+            {/* STEP 2: CHOOSE SPECIFIC PACKAGE */}
             <div>
               <label className="block text-xs font-semibold text-stone-700">
                 2. Choose Package
@@ -201,15 +203,19 @@ export default function RegisterPage() {
                 ))}
               </select>
               {activePkg && (
-                <p className="mt-1.5 rounded-lg bg-[#FAFAF8] px-3 py-2 text-[11px] text-stone-600">
-                  <strong className="text-[#083D2C]">
+                <div className="mt-2 rounded-lg bg-[#FAFAF8] border border-stone-200 px-3 py-2 text-[11px] text-stone-600">
+                  <p className="font-semibold text-[#083D2C]">
                     {activePkg.cycleLabel}
-                  </strong>{" "}
-                  · Target/Payout:{" "}
-                  <strong className="text-stone-900">
-                    {formatNairaFromKobo(activePkg.totalTargetKobo).replace(".00", "")}
-                  </strong>
-                </p>
+                  </p>
+                  <p className="mt-0.5">
+                    {activePkg.participantsRequired
+                      ? `Group of ${activePkg.participantsRequired} people · Payout Pot: `
+                      : "Individual End-of-Cycle Target: "}
+                    <strong className="text-stone-950">
+                      {formatNairaFromKobo(activePkg.totalTargetKobo).replace(".00", "")}
+                    </strong>
+                  </p>
+                </div>
               )}
             </div>
 

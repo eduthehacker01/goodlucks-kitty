@@ -17,7 +17,6 @@ import {
   GOODYS_CASH_PLANS,
   KITTY_PACKAGES,
   REWARD_TIERS,
-  type PackageCategory,
 } from "@/lib/packages";
 
 const FAQS = [
@@ -39,7 +38,9 @@ const FAQS = [
   },
 ];
 
-const CATEGORY_TABS: { id: PackageCategory; label: string }[] = [
+type HomeTabId = "daily_annual" | "weekly_52" | "six_month" | "provision" | "goodys_cash";
+
+const CATEGORY_TABS: { id: HomeTabId; label: string }[] = [
   { id: "daily_annual", label: "Daily Annual (350 Days)" },
   { id: "weekly_52", label: "Weekly (52 Weeks)" },
   { id: "six_month", label: "6-Month Plan" },
@@ -48,7 +49,7 @@ const CATEGORY_TABS: { id: PackageCategory; label: string }[] = [
 ];
 
 export default function HomePage() {
-  const [activeCat, setActiveCat] = useState<PackageCategory>("daily_annual");
+  const [activeCat, setActiveCat] = useState<HomeTabId>("daily_annual");
   const [selectedCalcId, setSelectedCalcId] = useState("pkg-daily-standard");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 

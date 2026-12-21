@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
-import { KITTY_PACKAGES } from "@/lib/packages";
+import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
 
 type AdminTab = "overview" | "payments" | "members" | "ledger";
 
@@ -26,12 +26,14 @@ export default function AdminPortalPage() {
     state,
     currentUser,
     isHydrated,
+    packageParticipantCounts,
     logout,
     switchDemoRole,
     confirmKittyPayment,
     adminLogOfflinePayment,
     reviewKyc,
     toggleUserSuspension,
+    assignSubscriptionSlot,
   } = useAjo();
 
   const router = useRouter();
@@ -624,6 +626,7 @@ export default function AdminPortalPage() {
                   <thead className="bg-stone-50 text-stone-500">
                     <tr>
                       <th className="px-5 py-3 font-semibold">Member</th>
+                      <th className="px-5 py-3 font-semibold">Plans &amp; Cash Thrift Slot</th>
                       <th className="px-5 py-3 font-semibold">Total Saved</th>
                       <th className="px-5 py-3 font-semibold">Referrals</th>
                       <th className="px-5 py-3 font-semibold">KYC</th>
@@ -648,6 +651,59 @@ export default function AdminPortalPage() {
                             <p className="text-[11px] text-stone-400">
                               {u.phone} · {u.location}
                             </p>
+                          </td>
+                          <td className="px-5 py-3.5 space-y-1.5">
+                            {subs.length === 0 ? (
+                              <span className="text-stone-400">None yet</span>
+                            ) : (
+                              subs.map((s) => {
+                                const pkg = KITTY_PACKAGES.find(
+                                  (p) => p.id === s.package_id
+                                );
+                                if (!pkg) return null;
+                                const joined = packageParticipantCounts[pkg.id] || 1;
+                                const rem = pkg.participantsRequired
+                                  ? Math.max(0, pkg.participantsRequired - joined)
+                                  : null;
+                                return (
+                                  <div key={s.id} className="text-[11px]">
+                                    <span className="font-semibold text-stone-800">
+                                      {pkg.name}
+                                    </span>
+                                    {pkg.participantsRequired && (
+                                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600">
+                                          {joined}/{pkg.participantsRequired} ({rem} left)
+                                        </span>
+                                        <select
+                                          value={s.slot_number || ""}
+                                          onChange={(e) => {
+                                            const n = Number(e.target.value);
+                                            if (n >= 1) {
+                                              assignSubscriptionSlot(s.id, n);
+                                              showToast(
+                                                `Assigned ${formatSlotLabel(pkg, n)} to ${u.full_name}`
+                                              );
+                                            }
+                                          }}
+                                          className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#083D2C]"
+                                        >
+                                          <option value="">Assign Slot...</option>
+                                          {Array.from(
+                                            { length: pkg.participantsRequired },
+                                            (_, i) => i + 1
+                                          ).map((n) => (
+                                            <option key={n} value={n}>
+                                              {formatSlotLabel(pkg, n)}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            )}
                           </td>
                           <td className="px-5 py-3.5 font-bold text-[#083D2C] tabular-nums">
                             {formatNairaFromKobo(paid)}

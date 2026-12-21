@@ -27,7 +27,12 @@ import {
   formatNairaFromKobo,
   NIGERIAN_BANKS,
 } from "@/lib/format";
-import { KITTY_PACKAGES, type KittyPackage } from "@/lib/packages";
+import {
+  formatSlotLabel,
+  GOODLUCK_BANK_ACCOUNT,
+  KITTY_PACKAGES,
+  type KittyPackage,
+} from "@/lib/packages";
 import type { KycVerification, MemberSubscription } from "@/types/database";
 import { KittyPaymentModal } from "@/components/KittyPaymentModal";
 import { LinkCardModal } from "@/components/LinkCardModal";
@@ -40,12 +45,12 @@ export default function MemberDashboardPage() {
     state,
     currentUser,
     isHydrated,
+    packageParticipantCounts,
     logout,
     switchDemoRole,
     enrollInPackage,
     recordKittyPayment,
     submitKyc,
-    updateVirtualAccount,
     linkCard,
     removeCard,
     setDefaultCard,
@@ -62,7 +67,6 @@ export default function MemberDashboardPage() {
     pkg: KittyPackage;
   } | null>(null);
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
-  const [provisioningVa, setProvisioningVa] = useState(false);
 
   // KYC form
   const [kycFullName, setKycFullName] = useState(currentUser?.full_name || "");
@@ -173,30 +177,6 @@ export default function MemberDashboardPage() {
     ? KITTY_PACKAGES.find((p) => p.id === firstSub.package_id)
     : null;
 
-  const handleGenerateVa = async () => {
-    setProvisioningVa(true);
-    try {
-      const res = await fetch("/api/paystack/virtual-account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: currentUser.id,
-          email: currentUser.email,
-          fullName: currentUser.full_name,
-          phone: currentUser.phone,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      updateVirtualAccount(currentUser.id, data.account_number, data.bank_name);
-      showToast(`Virtual account generated: ${data.account_number}`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to generate account.");
-    } finally {
-      setProvisioningVa(false);
-    }
-  };
-
   const handleResolveNuban = async () => {
     if (!/^\d{10}$/.test(kycNuban)) {
       showToast("Enter a valid 10-digit NUBAN account number.");
@@ -242,8 +222,7 @@ export default function MemberDashboardPage() {
 
   const navItems: { id: MemberTab; label: string; icon: typeof Home }[] = [
     { id: "overview", label: "Overview", icon: Home },
-    { id: "cards", label: "Cards & AutoSave", icon: CreditCard },
-    { id: "packages", label: "Foodstuff Plans", icon: Plus },
+    { id: "packages", label: "Savings Plans", icon: Plus },
     { id: "payments", label: "Transactions", icon: Receipt },
     { id: "kyc", label: "Profile & Bank", icon: Settings },
   ];
@@ -413,48 +392,36 @@ export default function MemberDashboardPage() {
                     </p>
                   </div>
 
-                  {/* Embedded Virtual Account Strip */}
+                  {/* Official Goodluck's Kitty Bank Transfer Strip */}
                   <div className="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
                     <p className="text-[11px] font-medium text-emerald-200/80">
-                      Direct Transfer Account
+                      Official Payment Account
                     </p>
-                    {currentUser.virtual_account_number ? (
-                      <div className="mt-1 flex items-center gap-2.5">
-                        <span className="font-mono text-base font-bold tracking-wider text-white">
-                          {currentUser.virtual_account_number}
-                        </span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard?.writeText(
-                              currentUser.virtual_account_number || ""
-                            );
-                            setCopiedAcct(true);
-                            setTimeout(() => setCopiedAcct(false), 1800);
-                          }}
-                          className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
-                          title="Copy account number"
-                        >
-                          {copiedAcct ? (
-                            <Check className="h-3.5 w-3.5 text-[#E5C158]" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    ) : (
+                    <div className="mt-1 flex items-center gap-2.5">
+                      <span className="font-mono text-base font-bold tracking-wider text-white">
+                        {GOODLUCK_BANK_ACCOUNT.accountNumber}
+                      </span>
                       <button
-                        onClick={handleGenerateVa}
-                        disabled={provisioningVa}
-                        className="mt-1 text-xs font-semibold text-[#E5C158] underline cursor-pointer"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(
+                            GOODLUCK_BANK_ACCOUNT.accountNumber
+                          );
+                          setCopiedAcct(true);
+                          setTimeout(() => setCopiedAcct(false), 1800);
+                        }}
+                        className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
+                        title="Copy account number"
                       >
-                        {provisioningVa ? "Generating..." : "Generate Wema account"}
+                        {copiedAcct ? (
+                          <Check className="h-3.5 w-3.5 text-[#E5C158]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
                       </button>
-                    )}
-                    {currentUser.virtual_account_bank && (
-                      <p className="mt-0.5 text-[10px] text-emerald-100/70">
-                        {currentUser.virtual_account_bank}
-                      </p>
-                    )}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-emerald-100/80">
+                      {GOODLUCK_BANK_ACCOUNT.bankName} · {GOODLUCK_BANK_ACCOUNT.accountName}
+                    </p>
                   </div>
                 </div>
 
@@ -552,6 +519,40 @@ export default function MemberDashboardPage() {
                           <p className="mt-3 text-[12px] text-stone-500">
                             {pkg.items.join(" · ")}
                           </p>
+
+                          {/* LIVE CASH THRIFT GROUP SLOT TICKET */}
+                          {pkg.participantsRequired && (() => {
+                            const joined = Math.max(
+                              1,
+                              packageParticipantCounts[pkg.id] || 1
+                            );
+                            const totalReq = pkg.participantsRequired;
+                            const rem = Math.max(0, totalReq - joined);
+                            const fillPct = Math.min(
+                              100,
+                              Math.round((joined / totalReq) * 100)
+                            );
+                            return (
+                              <div className="mt-4 rounded-xl border border-[#083D2C]/20 bg-[#FAFAF8] p-3.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="font-bold text-[#083D2C]">
+                                    {rem === 0
+                                      ? `Group Complete (${totalReq}/${totalReq})`
+                                      : `${rem} ${rem === 1 ? "person" : "people"} remaining to complete (${joined}/${totalReq} joined)`}
+                                  </span>
+                                  <span className="rounded-md bg-[#083D2C] px-2 py-0.5 text-[10px] font-bold text-[#E5C158]">
+                                    {formatSlotLabel(pkg, sub.slot_number)}
+                                  </span>
+                                </div>
+                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                                  <div
+                                    className="h-full rounded-full bg-[#B48A2C] transition-all"
+                                    style={{ width: `${fillPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       );
                     })
