@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 
 export default function LoginPage() {
-  const { login, switchDemoRole } = useAjo();
+  const { login } = useAjo();
   const router = useRouter();
   const [email, setEmail] = useState("chinedu@goodluckskitty.ng");
   const [password, setPassword] = useState("password123");
@@ -26,9 +26,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push(
-      email.trim().toLowerCase().includes("admin") ? "/admin" : "/dashboard"
-    );
+    router.push("/dashboard");
   };
 
   return (
@@ -99,29 +97,6 @@ export default function LoginPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
-
-          <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-4 text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                switchDemoRole("member");
-                router.push("/dashboard");
-              }}
-              className="font-semibold text-stone-600 hover:text-[#083D2C] cursor-pointer"
-            >
-              Try Member Account
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                switchDemoRole("admin");
-                router.push("/admin");
-              }}
-              className="font-semibold text-stone-600 hover:text-[#083D2C] cursor-pointer"
-            >
-              Try Admin Console
-            </button>
-          </div>
         </div>
 
         <p className="mt-5 text-center text-xs text-stone-500">

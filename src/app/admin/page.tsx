@@ -105,29 +105,23 @@ export default function AdminPortalPage() {
 
   if (!currentUser || currentUser.role !== "admin") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAF8] p-6 text-center">
-        <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-stone-950 p-6 text-center text-white">
+        <div className="w-full max-w-sm rounded-2xl border border-stone-800 bg-stone-900 p-8 shadow-2xl">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#083D2C] text-sm font-black text-[#E5C158]">
             GK
           </div>
-          <h1 className="mt-4 text-lg font-bold text-stone-950">
-            Admin Console
+          <h1 className="mt-4 text-lg font-bold text-white">
+            Goodluck&apos;s Kitty Admin Portal
           </h1>
-          <p className="mt-1.5 text-xs text-stone-500">
-            Restricted to Goodluck&apos;s Kitty administrators.
+          <p className="mt-1.5 text-xs text-stone-400">
+            This is a separate portal restricted to authorized administrators.
           </p>
           <div className="mt-6 flex flex-col gap-2">
-            <button
-              onClick={() => switchDemoRole("admin")}
-              className="rounded-lg bg-[#083D2C] py-2.5 text-xs font-semibold text-white cursor-pointer"
-            >
-              Sign in as Admin
-            </button>
             <Link
-              href="/dashboard"
-              className="rounded-lg border border-stone-200 py-2.5 text-xs font-semibold text-stone-700"
+              href="/admin/login"
+              className="rounded-lg bg-[#E5C158] py-2.5 text-xs font-bold text-stone-950 hover:bg-[#d8b447]"
             >
-              Return to Member Account
+              Sign in to Admin Portal
             </Link>
           </div>
         </div>
@@ -247,7 +241,7 @@ export default function AdminPortalPage() {
           <button
             onClick={async () => {
               await logout();
-              router.push("/");
+              router.push("/admin/login");
             }}
             className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
           >
@@ -265,7 +259,7 @@ export default function AdminPortalPage() {
           <button
             onClick={async () => {
               await logout();
-              router.push("/");
+              router.push("/admin/login");
             }}
             className="text-xs font-semibold text-stone-600"
           >

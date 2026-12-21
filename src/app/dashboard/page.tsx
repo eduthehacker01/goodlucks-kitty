@@ -265,15 +265,6 @@ export default function MemberDashboardPage() {
         </div>
 
         <div className="space-y-2 border-t border-stone-100 pt-4">
-          {currentUser.role === "admin" && (
-            <Link
-              href="/admin"
-              className="flex w-full items-center justify-between rounded-lg bg-[#083D2C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#063022]"
-            >
-              <span>Admin Console</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#E5C158]" />
-            </Link>
-          )}
           <div className="px-2">
             <p className="truncate text-xs font-bold text-stone-900">
               {currentUser.full_name}
@@ -306,25 +297,15 @@ export default function MemberDashboardPage() {
               Goodluck&apos;s Kitty
             </span>
           </Link>
-          <div className="flex items-center gap-3">
-            {currentUser.role === "admin" && (
-              <Link
-                href="/admin"
-                className="rounded-lg bg-[#083D2C] px-2.5 py-1.5 text-[11px] font-semibold text-white"
-              >
-                Admin
-              </Link>
-            )}
-            <button
-              onClick={async () => {
-                await logout();
-                router.push("/");
-              }}
-              className="text-xs font-semibold text-stone-600"
-            >
-              Log out
-            </button>
-          </div>
+          <button
+            onClick={async () => {
+              await logout();
+              router.push("/");
+            }}
+            className="text-xs font-semibold text-stone-600"
+          >
+            Log out
+          </button>
         </header>
 
         {/* Mobile Nav Bar */}
