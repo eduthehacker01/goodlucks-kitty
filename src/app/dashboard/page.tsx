@@ -1098,6 +1098,7 @@ export default function MemberDashboardPage() {
               receiptNumber: res.receiptNumber,
               status: res.status,
               notes: res.notes,
+              receiptImageUrl: res.receiptImageUrl,
             });
             showToast(
               res.status === "success"

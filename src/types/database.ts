@@ -65,6 +65,7 @@ export interface KittyPayment {
   paid_at: string;
   confirmed_by?: string | null;
   notes?: string | null;
+  receipt_image_url?: string | null;
 }
 
 export interface KycVerification {

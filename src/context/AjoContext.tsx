@@ -67,6 +67,7 @@ interface AjoContextValue {
     receiptNumber: string;
     status?: PaymentStatus;
     notes?: string;
+    receiptImageUrl?: string | null;
   }) => KittyPayment | null;
   submitKyc: (input: SubmitKycInput) => void;
   updateVirtualAccount: (userId: string, accountNumber: string, bankName: string) => void;
@@ -581,6 +582,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       receiptNumber: string;
       status?: PaymentStatus;
       notes?: string;
+      receiptImageUrl?: string | null;
     }): KittyPayment | null => {
       if (!currentUser) return null;
       const now = new Date().toISOString();
@@ -600,6 +602,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         status: paymentStatus,
         paid_at: now,
         notes: params.notes || null,
+        receipt_image_url: params.receiptImageUrl || null,
       };
 
       const log = writeAudit({
@@ -632,6 +635,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
             status: newPayment.status,
             paid_at: newPayment.paid_at,
             notes: newPayment.notes,
+            receipt_image_url: newPayment.receipt_image_url,
           });
           if (paymentStatus === "success") {
             const sub = state.subscriptions.find(

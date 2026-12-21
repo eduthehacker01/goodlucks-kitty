@@ -7,6 +7,7 @@ import {
   Banknote,
   CheckCircle2,
   Download,
+  Eye,
   FileSpreadsheet,
   Home,
   Loader2,
@@ -14,6 +15,7 @@ import {
   Plus,
   Search,
   Users,
+  X,
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
@@ -41,6 +43,15 @@ export default function AdminPortalPage() {
   const [toast, setToast] = useState("");
   const [paymentSearch, setPaymentSearch] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [viewingReceipt, setViewingReceipt] = useState<{
+    paymentId: string;
+    memberName: string;
+    amountKobo: number;
+    packageName: string;
+    reference: string;
+    status: string;
+    imageUrl: string;
+  } | null>(null);
 
   const [offlineUserId, setOfflineUserId] = useState("usr-mem-01");
   const [offlineSubId, setOfflineSubId] = useState("sub-01");
@@ -486,16 +497,41 @@ export default function AdminPortalPage() {
                                 {pkg?.name} ({p.units_covered} {pkg?.unitLabel}s) ·{" "}
                                 {p.transaction_ref}
                               </p>
+                              {p.notes && (
+                                <p className="mt-0.5 text-[11px] text-stone-400">
+                                  {p.notes}
+                                </p>
+                              )}
                             </div>
-                            <button
-                              onClick={() => {
-                                confirmKittyPayment(p.id);
-                                showToast(`Confirmed payment for ${m?.full_name}`);
-                              }}
-                              className="rounded-lg bg-[#083D2C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
-                            >
-                              Confirm Paid
-                            </button>
+                            <div className="flex items-center gap-2">
+                              {p.receipt_image_url && (
+                                <button
+                                  onClick={() =>
+                                    setViewingReceipt({
+                                      paymentId: p.id,
+                                      memberName: m?.full_name || "Member",
+                                      amountKobo: p.amount_kobo,
+                                      packageName: pkg?.name || "Savings",
+                                      reference: p.transaction_ref,
+                                      status: p.status,
+                                      imageUrl: p.receipt_image_url!,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-[#083D2C]" /> View Receipt
+                                </button>
+                              )}
+                              <button
+                                onClick={() => {
+                                  confirmKittyPayment(p.id);
+                                  showToast(`Confirmed payment for ${m?.full_name}`);
+                                }}
+                                className="rounded-lg bg-[#083D2C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#063022] cursor-pointer"
+                              >
+                                Confirm Paid
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -590,7 +626,25 @@ export default function AdminPortalPage() {
                               {p.status === "success" ? "Confirmed" : "Pending"}
                             </span>
                           </td>
-                          <td className="px-5 py-3.5 text-right">
+                          <td className="px-5 py-3.5 text-right space-x-3 whitespace-nowrap">
+                            {p.receipt_image_url && (
+                              <button
+                                onClick={() =>
+                                  setViewingReceipt({
+                                    paymentId: p.id,
+                                    memberName: m?.full_name || "Member",
+                                    amountKobo: p.amount_kobo,
+                                    packageName: pkg?.name || "Savings",
+                                    reference: p.transaction_ref,
+                                    status: p.status,
+                                    imageUrl: p.receipt_image_url!,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 font-semibold text-stone-700 hover:text-[#083D2C] cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" /> Receipt
+                              </button>
+                            )}
                             {p.status === "pending" ? (
                               <button
                                 onClick={() => {
@@ -796,6 +850,69 @@ export default function AdminPortalPage() {
           )}
         </main>
       </div>
+
+      {/* ADMIN RECEIPT SCREENSHOT LIGHTBOX MODAL */}
+      {viewingReceipt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#083D2C] px-5 py-3.5 text-white">
+              <div>
+                <p className="text-xs font-bold text-[#E5C158]">
+                  Uploaded Transfer Receipt
+                </p>
+                <p className="text-sm font-bold">
+                  {viewingReceipt.memberName} ·{" "}
+                  {formatNairaFromKobo(viewingReceipt.amountKobo)}
+                </p>
+              </div>
+              <button
+                onClick={() => setViewingReceipt(null)}
+                className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-900 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="bg-stone-100 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewingReceipt.imageUrl}
+                alt="Member transfer receipt"
+                className="mx-auto max-h-[60vh] rounded-xl object-contain shadow-sm"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-5 py-3.5 text-xs">
+              <div className="text-stone-500">
+                <p className="font-semibold text-stone-900">
+                  {viewingReceipt.packageName}
+                </p>
+                <p className="font-mono">{viewingReceipt.reference}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setViewingReceipt(null)}
+                  className="rounded-lg border border-stone-300 px-3.5 py-2 font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                {viewingReceipt.status === "pending" && (
+                  <button
+                    onClick={() => {
+                      confirmKittyPayment(viewingReceipt.paymentId);
+                      showToast(
+                        `Confirmed ${formatNairaFromKobo(viewingReceipt.amountKobo)} for ${viewingReceipt.memberName}`
+                      );
+                      setViewingReceipt(null);
+                    }}
+                    className="rounded-lg bg-[#083D2C] px-4 py-2 font-bold text-white hover:bg-[#063022] cursor-pointer"
+                  >
+                    Confirm &amp; Credit Member
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
