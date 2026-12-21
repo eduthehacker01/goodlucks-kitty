@@ -72,7 +72,7 @@ export default function RegisterPage() {
             Create your account
           </h1>
           <p className="mt-1 text-xs text-stone-500">
-            Choose your foodstuff savings plan and start tracking every deposit.
+            Choose a Foodstuff, Provision, or Cash Thrift plan and track every deposit.
           </p>
 
           {error && (
@@ -107,7 +107,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
                 />
               </div>
               <div>
@@ -120,7 +120,7 @@ export default function RegisterPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0803 000 0000"
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
                 />
               </div>
             </div>
@@ -140,20 +140,48 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Starter Foodstuff Plan
+                Starter Savings Plan (Foodstuff, Provision, or Cash Thrift)
               </label>
               <select
                 value={selectedPackageId}
                 onChange={(e) => setSelectedPackageId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm font-medium focus:border-[#083D2C] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm font-medium focus:border-[#083D2C] focus:outline-none"
               >
-                {KITTY_PACKAGES.map((pkg) => (
-                  <option key={pkg.id} value={pkg.id}>
-                    {pkg.name} ({pkg.cycleLabel}) —{" "}
-                    {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/
-                    {pkg.unitLabel}
-                  </option>
-                ))}
+                <optgroup label="Daily Annual Foodstuff (350 Days)">
+                  {KITTY_PACKAGES.filter((p) => p.category === "daily_annual").map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Weekly Foodstuff (52 Weeks)">
+                  {KITTY_PACKAGES.filter((p) => p.category === "weekly_52").map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="6-Month Foodstuffs (Jan 1 – June 30)">
+                  {KITTY_PACKAGES.filter((p) => p.category === "six_month").map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} ({formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")} Value)
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="End-of-Year Provision (12 Months)">
+                  {KITTY_PACKAGES.filter((p) => p.category === "provision").map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Goody's Cash Thrift (Daily 10 · Weekly 20 · Monthly 12)">
+                  {KITTY_PACKAGES.filter((p) => p.category === "goodys_cash").map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 

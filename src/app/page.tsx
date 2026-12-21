@@ -268,7 +268,13 @@ export default function HomePage() {
 
                   <div className="mt-6 space-y-2">
                     <Link
-                      href="/register"
+                      href={`/register?package=${
+                        plan.plan === "daily"
+                          ? "pkg-cash-daily-30k"
+                          : plan.plan === "weekly"
+                          ? "pkg-cash-weekly-50k"
+                          : "pkg-cash-monthly-120k"
+                      }`}
                       className="flex w-full items-center justify-center rounded-lg bg-[#083D2C] py-2.5 text-xs font-semibold text-white hover:bg-[#063022]"
                     >
                       Register for {plan.title}
