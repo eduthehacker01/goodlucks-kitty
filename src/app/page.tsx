@@ -14,15 +14,16 @@ import { Navbar } from "@/components/Navbar";
 import { formatNairaFromKobo } from "@/lib/format";
 import {
   GOODLUCK_CONTACT,
+  GOODYS_CASH_PLANS,
   KITTY_PACKAGES,
   REWARD_TIERS,
-  type PackageFrequency,
+  type PackageCategory,
 } from "@/lib/packages";
 
 const FAQS = [
   {
     q: "How does Goodluck's Kitty work?",
-    a: "Choose any Daily (2027 Annual) or Weekly (52 Weeks) foodstuff package, create your account, and pay small small via Bank Transfer or Card. Your dashboard tracks every Naira you pay until collection day.",
+    a: "Choose any of our savings schemes — 2027 Annual Daily (350 Days), Weekly Foodstuff (52 Weeks), 6-Month Foodstuffs (Jan 1 – June 30), End-of-Year Provision (Dec 2026 – Nov 2027), or Goody's Savings Cash Thrift — create your account, and pay via Bank Transfer, Linked Card, or USSD while tracking every Naira live.",
   },
   {
     q: "I am outside Umuahia. Can I still save with you?",
@@ -30,20 +31,28 @@ const FAQS = [
   },
   {
     q: "Can I pay for several days or weeks at once?",
-    a: "Yes. From your dashboard you can pay for 1 day/week or clear 7, 14, or 30 days ahead at once via Paystack Card, Bank Transfer, or USSD, with an instant digital receipt.",
+    a: "Yes. From your dashboard you can pay for 1 day/week or pay ahead at once via Paystack Card, Linked Debit Card, Bank Transfer, or USSD, with an instant digital receipt.",
   },
   {
     q: "How do I qualify for the Extra 5kg or 10kg Bag of Rice?",
-    a: "Share your personal referral code from your dashboard. When 5 people join and save through you, you get an Extra 5kg Bag of Rice. At 10 referrals, you earn an Extra 10kg Bag of Rice.",
+    a: "Share your personal referral code from your dashboard. Refer 5 persons and get an extra 5kg bag of rice; refer 10 persons and get an extra 10kg bag of rice!",
   },
 ];
 
+const CATEGORY_TABS: { id: PackageCategory; label: string }[] = [
+  { id: "daily_annual", label: "Daily Annual (350 Days)" },
+  { id: "weekly_52", label: "Weekly (52 Weeks)" },
+  { id: "six_month", label: "6-Month Plan" },
+  { id: "provision", label: "End-of-Year Provision" },
+  { id: "goodys_cash", label: "Goody's Cash Thrift" },
+];
+
 export default function HomePage() {
-  const [freqTab, setFreqTab] = useState<PackageFrequency>("daily");
+  const [activeCat, setActiveCat] = useState<PackageCategory>("daily_annual");
   const [selectedCalcId, setSelectedCalcId] = useState("pkg-daily-standard");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const visiblePackages = KITTY_PACKAGES.filter((p) => p.frequency === freqTab);
+  const visiblePackages = KITTY_PACKAGES.filter((p) => p.category === activeCat);
   const calcPkg =
     KITTY_PACKAGES.find((p) => p.id === selectedCalcId) || KITTY_PACKAGES[1];
 
@@ -60,17 +69,17 @@ export default function HomePage() {
               Umuahia, Abia State · Location is not a barrier
             </p>
 
-            <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-stone-950 sm:text-5xl lg:text-[56px] lg:leading-[1.08]">
+            <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-stone-950 sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
               Save small small.
               <br />
-              <span className="text-[#083D2C]">Pack big foodstuff</span> later.
+              <span className="text-[#083D2C]">Pack big foodstuff</span> &amp; cash later.
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-stone-600 sm:text-lg">
-              Goodluck&apos;s Kitty helps families and individuals save daily or
-              weekly toward bulk bags of rice, oils, noodles, and household
-              provisions — with zero borrowing and live online tracking of every
-              Naira you pay.
+              Goodluck&apos;s Kitty &amp; Goody&apos;s Savings offer flexible
+              Daily (350 Days), Weekly (52 Weeks), 6-Month Foodstuff, End-of-Year
+              Provision, and Cash Thrift plans — with live online tracking of
+              every Naira you pay.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -98,12 +107,12 @@ export default function HomePage() {
                 or ₦2,200/week
               </span>
               <span>
-                <strong className="font-bold text-stone-900">Bank Transfer &amp; Card</strong>{" "}
-                supported
+                <strong className="font-bold text-stone-900">5 Savings Schemes</strong>{" "}
+                (Foodstuff, Provision &amp; Cash)
               </span>
               <span>
-                <strong className="font-bold text-stone-900">Instant receipts</strong>{" "}
-                on every deposit
+                <strong className="font-bold text-stone-900">Facebook:</strong>{" "}
+                {GOODLUCK_CONTACT.facebookName}
               </span>
             </div>
           </div>
@@ -121,7 +130,6 @@ export default function HomePage() {
               </div>
 
               <div className="mt-3">
-                <label className="sr-only">Choose a package</label>
                 <select
                   value={selectedCalcId}
                   onChange={(e) => setSelectedCalcId(e.target.value)}
@@ -130,7 +138,7 @@ export default function HomePage() {
                   {KITTY_PACKAGES.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} — {formatNairaFromKobo(p.rateKobo).replace(".00", "")}/
-                      {p.unitLabel} ({p.frequency === "daily" ? "Daily" : "Weekly"})
+                      {p.unitLabel}
                     </option>
                   ))}
                 </select>
@@ -138,7 +146,7 @@ export default function HomePage() {
 
               <div className="mt-5 flex items-baseline justify-between border-y border-stone-200 py-4">
                 <div>
-                  <p className="text-xs text-stone-500">You save</p>
+                  <p className="text-xs text-stone-500">Contribution</p>
                   <p className="mt-0.5 text-2xl font-extrabold tracking-tight text-stone-950 tabular-nums">
                     {formatNairaFromKobo(calcPkg.rateKobo).replace(".00", "")}
                     <span className="text-sm font-medium text-stone-500">
@@ -147,16 +155,22 @@ export default function HomePage() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-stone-500">Total foodstuff value</p>
+                  <p className="text-xs text-stone-500">Package Value</p>
                   <p className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#083D2C] tabular-nums">
                     {formatNairaFromKobo(calcPkg.totalTargetKobo).replace(".00", "")}
                   </p>
                 </div>
               </div>
 
+              {calcPkg.altRatesNote && (
+                <p className="mt-3 text-xs font-medium text-stone-600">
+                  Flexible options: {calcPkg.altRatesNote}
+                </p>
+              )}
+
               <div className="mt-4">
                 <p className="text-xs font-semibold text-stone-700">
-                  What you pack at maturity:
+                  What you pack:
                 </p>
                 <ul className="mt-2.5 space-y-2 text-[13px] text-stone-600">
                   {calcPkg.items.map((item) => (
@@ -172,7 +186,7 @@ export default function HomePage() {
                 href={`/register?package=${calcPkg.id}`}
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-3 text-sm font-semibold text-white hover:bg-[#063022] transition"
               >
-                Start {calcPkg.name} plan
+                Start {calcPkg.name}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -180,132 +194,204 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* CLEAN TABBED PACKAGES SECTION */}
+      {/* ALL 5 SCHEMES — CLEAN TABBED PACKAGES SECTION */}
       <section id="packages" className="py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+          <div className="flex flex-col items-start justify-between gap-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[#B48A2C]">
-                2027 Foodstuff Plans
+                All Goodluck&apos;s Kitty &amp; Goody&apos;s Savings Plans
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-stone-950">
-                Choose a savings schedule that fits your pocket
+                Choose your contribution scheme
               </h2>
             </div>
 
-            {/* Clean Segmented Control */}
-            <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1">
-              <button
-                onClick={() => setFreqTab("daily")}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer ${
-                  freqTab === "daily"
-                    ? "bg-[#083D2C] text-white"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                Daily (2027 Annual)
-              </button>
-              <button
-                onClick={() => setFreqTab("weekly")}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer ${
-                  freqTab === "weekly"
-                    ? "bg-[#083D2C] text-white"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                Weekly (52 Weeks)
-              </button>
+            {/* Scheme Tabs */}
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-stone-200 bg-white p-1.5">
+              {CATEGORY_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveCat(tab.id)}
+                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeCat === tab.id
+                      ? "bg-[#083D2C] text-white"
+                      : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div
-            className={`mt-10 grid gap-5 ${
-              freqTab === "daily"
-                ? "sm:grid-cols-2 lg:grid-cols-4"
-                : "md:grid-cols-3"
-            }`}
-          >
-            {visiblePackages.map((pkg) => {
-              const featured = pkg.id === "pkg-daily-standard" || pkg.id === "pkg-weekly-foodstuff";
-              return (
+          {/* GOODY'S SAVINGS CASH THRIFT VIEW */}
+          {activeCat === "goodys_cash" ? (
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {GOODYS_CASH_PLANS.map((plan) => (
                 <div
-                  key={pkg.id}
-                  className={`flex flex-col justify-between rounded-2xl border p-6 transition ${
-                    featured
-                      ? "border-[#083D2C] bg-white shadow-md ring-1 ring-[#083D2C]/10"
-                      : "border-stone-200 bg-white hover:border-stone-300"
-                  }`}
+                  key={plan.plan}
+                  className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between">
                       <h3 className="text-lg font-bold text-stone-950">
-                        {pkg.name}
+                        {plan.title}
                       </h3>
-                      {pkg.badge && (
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                            featured
-                              ? "bg-[#083D2C] text-[#E5C158]"
-                              : "bg-stone-100 text-stone-600"
-                          }`}
+                      <span className="rounded-md bg-[#083D2C]/10 px-2.5 py-1 text-[11px] font-bold text-[#083D2C]">
+                        {plan.regFeeLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Schedule: {plan.scheduleNote}
+                    </p>
+
+                    <div className="mt-5 divide-y divide-stone-100 border-t border-stone-100">
+                      {plan.tiers.map((tier) => (
+                        <div
+                          key={tier.contribution}
+                          className="flex items-center justify-between gap-3 py-3 text-xs"
                         >
-                          {pkg.badge}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-4 pb-4 border-b border-stone-100">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-3xl font-extrabold tracking-tight text-stone-950 tabular-nums">
-                          {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}
-                        </span>
-                        <span className="text-xs font-medium text-stone-500">
-                          / {pkg.unitLabel}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs font-medium text-stone-500 tabular-nums">
-                        Total: {formatNairaFromKobo(pkg.totalTargetKobo)}
-                      </p>
-                    </div>
-
-                    <ul className="mt-4 space-y-2.5 text-[13px] text-stone-600">
-                      {pkg.items.map((item) => (
-                        <li key={item} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#083D2C]" />
-                          <span>{item}</span>
-                        </li>
+                          <span className="text-stone-700 font-medium">
+                            {tier.contribution}
+                          </span>
+                          <span className="shrink-0 font-extrabold text-[#083D2C] tabular-nums">
+                            {tier.payout}
+                          </span>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
 
                   <div className="mt-6 space-y-2">
                     <Link
-                      href={`/register?package=${pkg.id}`}
-                      className={`flex w-full items-center justify-center rounded-lg py-2.5 text-xs font-semibold transition ${
-                        featured
-                          ? "bg-[#083D2C] text-white hover:bg-[#063022]"
-                          : "bg-stone-900 text-white hover:bg-stone-800"
-                      }`}
+                      href="/register"
+                      className="flex w-full items-center justify-center rounded-lg bg-[#083D2C] py-2.5 text-xs font-semibold text-white hover:bg-[#063022]"
                     >
-                      Select {pkg.name}
+                      Register for {plan.title}
                     </Link>
                     <a
-                      href={`${GOODLUCK_CONTACT.whatsappBase}?text=${encodeURIComponent(pkg.whatsappText)}`}
+                      href={`${GOODLUCK_CONTACT.whatsappBase}?text=${encodeURIComponent(`Hello, I want to join Goody's Savings ${plan.title}`)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-stone-600 hover:bg-stone-100 transition"
+                      className="flex w-full items-center justify-center rounded-lg py-2 text-xs font-medium text-stone-600 hover:bg-stone-100"
                     >
-                      Ask on WhatsApp
+                      Chat on WhatsApp ({GOODLUCK_CONTACT.phoneDisplay})
                     </a>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              className={`mt-10 grid gap-5 ${
+                activeCat === "daily_annual"
+                  ? "sm:grid-cols-2 lg:grid-cols-4"
+                  : activeCat === "provision"
+                  ? "md:grid-cols-2"
+                  : "md:grid-cols-3"
+              }`}
+            >
+              {visiblePackages.map((pkg) => {
+                const featured =
+                  pkg.id === "pkg-daily-standard" ||
+                  pkg.id === "pkg-weekly-foodstuff" ||
+                  pkg.id === "pkg-6m-classic" ||
+                  pkg.id === "pkg-prov-maxi";
+
+                return (
+                  <div
+                    key={pkg.id}
+                    className={`flex flex-col justify-between rounded-2xl border p-6 transition ${
+                      featured
+                        ? "border-[#083D2C] bg-white shadow-md ring-1 ring-[#083D2C]/10"
+                        : "border-stone-200 bg-white hover:border-stone-300"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-base font-bold text-stone-950">
+                          {pkg.name}
+                        </h3>
+                        {pkg.badge && (
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              featured
+                                ? "bg-[#083D2C] text-[#E5C158]"
+                                : "bg-stone-100 text-stone-600"
+                            }`}
+                          >
+                            {pkg.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="mt-1 text-[11px] font-medium text-stone-500">
+                        {pkg.cycleLabel}
+                      </p>
+
+                      <div className="mt-4 pb-4 border-b border-stone-100">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-3xl font-extrabold tracking-tight text-stone-950 tabular-nums">
+                            {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}
+                          </span>
+                          <span className="text-xs font-medium text-stone-500">
+                            / {pkg.unitLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-[#083D2C] tabular-nums">
+                          Total Value: {formatNairaFromKobo(pkg.totalTargetKobo)}
+                        </p>
+                        {pkg.altRatesNote && (
+                          <p className="mt-1 text-[11px] text-stone-500">
+                            {pkg.altRatesNote}
+                          </p>
+                        )}
+                      </div>
+
+                      <ul className="mt-4 space-y-2 text-[13px] text-stone-600">
+                        {pkg.items.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#083D2C]" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-6 space-y-2">
+                      <Link
+                        href={`/register?package=${pkg.id}`}
+                        className={`flex w-full items-center justify-center rounded-lg py-2.5 text-xs font-semibold transition ${
+                          featured
+                            ? "bg-[#083D2C] text-white hover:bg-[#063022]"
+                            : "bg-stone-900 text-white hover:bg-stone-800"
+                        }`}
+                      >
+                        Select {pkg.name}
+                      </Link>
+                      <a
+                        href={`${GOODLUCK_CONTACT.whatsappBase}?text=${encodeURIComponent(pkg.whatsappText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-stone-600 hover:bg-stone-100 transition"
+                      >
+                        Ask on WhatsApp
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-6 text-center text-xs text-stone-500">
+            {GOODLUCK_CONTACT.disclaimer}
+          </p>
         </div>
       </section>
 
-      {/* HOW IT WORKS — CLEAN HORIZONTAL LIST */}
+      {/* HOW IT WORKS */}
       <section id="how-it-works" className="border-y border-stone-200 bg-white py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-xl">
@@ -322,7 +408,7 @@ export default function HomePage() {
               {
                 n: "01",
                 title: "Pick a package",
-                body: "Choose any Daily (2027 Annual) or Weekly (52 Weeks) foodstuff bundle.",
+                body: "Choose Daily (350 Days), Weekly (52 Weeks), 6-Month, Provision, or Cash Thrift.",
               },
               {
                 n: "02",
@@ -332,17 +418,17 @@ export default function HomePage() {
               {
                 n: "03",
                 title: "Pay easily",
-                body: "Deposit via Bank Transfer, Debit Card, or USSD whenever you're ready.",
+                body: "Deposit via Bank Transfer, Linked Debit Card, or USSD at your convenience.",
               },
               {
                 n: "04",
                 title: "Track live",
-                body: "Sign in anytime to see your exact Naira balance, days paid, and receipts.",
+                body: "Sign in anytime to see your exact Naira balance, days paid, and digital receipts.",
               },
               {
                 n: "05",
-                title: "Pack your foodstuff",
-                body: "Collect your complete foodstuff bundle — no stress, no borrowing.",
+                title: "Pack your items",
+                body: "Collect your full foodstuff, provision bundle, or cash payout — no stress!",
               },
             ].map((s) => (
               <div key={s.n} className="border-t-2 border-stone-200 pt-4">
@@ -361,13 +447,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* REFERRAL REWARDS — REFINED DARK GREEN BAND */}
+      {/* REFERRAL REWARDS */}
       <section id="rewards" className="bg-[#083D2C] py-16 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C158]">
-                Referral Reward Plan
+                Reward Plan · Because loyalty deserves a reward
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight">
                 Earn extra bags of rice when friends save with you
@@ -453,7 +539,8 @@ export default function HomePage() {
                 >
                   <Phone className="mr-1 inline h-3 w-3" />
                   {GOODLUCK_CONTACT.phoneDisplay}
-                </a>
+                </a>{" "}
+                · Facebook: <strong>{GOODLUCK_CONTACT.facebookName}</strong>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
@@ -480,7 +567,7 @@ export default function HomePage() {
             </div>
           </div>
           <p className="mt-8 border-t border-stone-100 pt-6 text-xs text-stone-400">
-            © 2026 Goodluck&apos;s Kitty, Umuahia. 100% Trusted · Secure Savings · Withdraw Foodstuff Anytime.
+            © 2026 Goodluck&apos;s Kitty &amp; Goody&apos;s Savings, Umuahia. {GOODLUCK_CONTACT.disclaimer}
           </p>
         </div>
       </footer>

@@ -54,7 +54,11 @@ export function KittyPaymentModal({
     linkedCards.find((c) => c.is_default) || linkedCards[0] || null;
   const remainingUnits = Math.max(1, pkg.durationUnits - subscription.units_paid);
   const presets =
-    pkg.frequency === "daily" ? [1, 7, 14, 30] : [1, 2, 4, 8];
+    pkg.frequency === "daily"
+      ? [1, 7, 14, 30]
+      : pkg.frequency === "monthly"
+      ? [1, 2, 3, 6]
+      : [1, 2, 4, 8];
 
   const [units, setUnits] = useState<number>(presets[0]);
   const [method, setMethod] = useState<PaymentMethod>("paystack_card");

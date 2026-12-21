@@ -149,7 +149,7 @@ export default function RegisterPage() {
               >
                 {KITTY_PACKAGES.map((pkg) => (
                   <option key={pkg.id} value={pkg.id}>
-                    {pkg.name} ({pkg.frequency === "daily" ? "Daily" : "Weekly"}) —{" "}
+                    {pkg.name} ({pkg.cycleLabel}) —{" "}
                     {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/
                     {pkg.unitLabel}
                   </option>
