@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
-import { KITTY_PACKAGES } from "@/lib/packages";
+import { KITTY_PACKAGES, type PackageCategory } from "@/lib/packages";
 import { formatNairaFromKobo } from "@/lib/format";
+
+const SCHEME_OPTIONS: { id: PackageCategory; label: string }[] = [
+  { id: "daily_annual", label: "Daily Annual Foodstuff (350 Days)" },
+  { id: "weekly_52", label: "Weekly Foodstuff (52 Weeks)" },
+  { id: "six_month", label: "6-Month Foodstuffs (Jan 1 – June 30)" },
+  { id: "provision", label: "End-of-Year Provision (12 Months)" },
+  { id: "goodys_cash", label: "Goody's Cash Thrift (Daily / Weekly / Monthly)" },
+];
 
 export default function RegisterPage() {
   const { signUp } = useAjo();
@@ -15,6 +23,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [location, setLocation] = useState("Umuahia, Abia State");
+  const [selectedCategory, setSelectedCategory] =
+    useState<PackageCategory>("daily_annual");
   const [selectedPackageId, setSelectedPackageId] = useState("pkg-daily-standard");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -23,12 +33,27 @@ export default function RegisterPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const pkg = params.get("package");
-      if (pkg && KITTY_PACKAGES.some((p) => p.id === pkg)) {
-        setSelectedPackageId(pkg);
+      const pkgId = params.get("package");
+      const found = KITTY_PACKAGES.find((p) => p.id === pkgId);
+      if (found) {
+        setSelectedCategory(found.category);
+        setSelectedPackageId(found.id);
       }
     }
   }, []);
+
+  const packagesInCategory = KITTY_PACKAGES.filter(
+    (p) => p.category === selectedCategory
+  );
+  const activePkg =
+    packagesInCategory.find((p) => p.id === selectedPackageId) ||
+    packagesInCategory[0];
+
+  const handleCategoryChange = (cat: PackageCategory) => {
+    setSelectedCategory(cat);
+    const first = KITTY_PACKAGES.find((p) => p.category === cat);
+    if (first) setSelectedPackageId(first.id);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +69,7 @@ export default function RegisterPage() {
       phone,
       location,
       password,
-      initialPackageId: selectedPackageId,
+      initialPackageId: activePkg?.id || selectedPackageId,
     });
     setLoading(false);
 
@@ -72,7 +97,7 @@ export default function RegisterPage() {
             Create your account
           </h1>
           <p className="mt-1 text-xs text-stone-500">
-            Choose a Foodstuff, Provision, or Cash Thrift plan and track every deposit.
+            Pick your savings type below — Foodstuff, Provision, or Cash Thrift.
           </p>
 
           {error && (
@@ -138,51 +163,54 @@ export default function RegisterPage() {
               />
             </div>
 
+            {/* STEP 1: CHOOSE SAVINGS TYPE (5 CLEAN OPTIONS) */}
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Starter Savings Plan (Foodstuff, Provision, or Cash Thrift)
+                1. Savings Type
               </label>
               <select
-                value={selectedPackageId}
-                onChange={(e) => setSelectedPackageId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm font-medium focus:border-[#083D2C] focus:outline-none"
+                value={selectedCategory}
+                onChange={(e) =>
+                  handleCategoryChange(e.target.value as PackageCategory)
+                }
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-900 focus:border-[#083D2C] focus:outline-none"
               >
-                <optgroup label="Daily Annual Foodstuff (350 Days)">
-                  {KITTY_PACKAGES.filter((p) => p.category === "daily_annual").map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Weekly Foodstuff (52 Weeks)">
-                  {KITTY_PACKAGES.filter((p) => p.category === "weekly_52").map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="6-Month Foodstuffs (Jan 1 – June 30)">
-                  {KITTY_PACKAGES.filter((p) => p.category === "six_month").map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} ({formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")} Value)
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="End-of-Year Provision (12 Months)">
-                  {KITTY_PACKAGES.filter((p) => p.category === "provision").map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel} (Total {formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Goody's Cash Thrift (Daily 10 · Weekly 20 · Monthly 12)">
-                  {KITTY_PACKAGES.filter((p) => p.category === "goodys_cash").map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/{pkg.unitLabel}
-                    </option>
-                  ))}
-                </optgroup>
+                {SCHEME_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
+            </div>
+
+            {/* STEP 2: CHOOSE SPECIFIC PACKAGE IN THAT TYPE */}
+            <div>
+              <label className="block text-xs font-semibold text-stone-700">
+                2. Choose Package
+              </label>
+              <select
+                value={activePkg?.id || selectedPackageId}
+                onChange={(e) => setSelectedPackageId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-900 focus:border-[#083D2C] focus:outline-none"
+              >
+                {packagesInCategory.map((pkg) => (
+                  <option key={pkg.id} value={pkg.id}>
+                    {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/
+                    {pkg.unitLabel}
+                  </option>
+                ))}
+              </select>
+              {activePkg && (
+                <p className="mt-1.5 rounded-lg bg-[#FAFAF8] px-3 py-2 text-[11px] text-stone-600">
+                  <strong className="text-[#083D2C]">
+                    {activePkg.cycleLabel}
+                  </strong>{" "}
+                  · Target/Payout:{" "}
+                  <strong className="text-stone-900">
+                    {formatNairaFromKobo(activePkg.totalTargetKobo).replace(".00", "")}
+                  </strong>
+                </p>
+              )}
             </div>
 
             <div>
