@@ -28,6 +28,7 @@ export default function RegisterPage() {
   const [selectedCategory, setSelectedCategory] =
     useState<PackageCategory>("cash_daily");
   const [selectedPackageId, setSelectedPackageId] = useState("pkg-cash-daily-30k");
+  const [referralCode, setReferralCode] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,6 +41,10 @@ export default function RegisterPage() {
       if (found) {
         setSelectedCategory(found.category);
         setSelectedPackageId(found.id);
+      }
+      const ref = params.get("ref");
+      if (ref) {
+        setReferralCode(ref.trim().toUpperCase());
       }
     }
   }, []);
@@ -72,6 +77,7 @@ export default function RegisterPage() {
       location,
       password,
       initialPackageId: activePkg?.id || selectedPackageId,
+      referredByCode: referralCode.trim() || undefined,
     });
     setLoading(false);
 
@@ -218,6 +224,22 @@ export default function RegisterPage() {
                   </p>
                 </div>
               )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-700">
+                Referral Code <span className="font-normal text-stone-400">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                placeholder="e.g. GLK-CHI42 (if someone invited you)"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 font-mono text-sm uppercase focus:border-[#083D2C] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-stone-400">
+                Referral counts toward your friend&apos;s Rice Bonus once you stay consistent on your plan.
+              </p>
             </div>
 
             <div>

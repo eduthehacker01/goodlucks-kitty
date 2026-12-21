@@ -54,6 +54,7 @@ interface AjoContextValue {
     password: string;
     location?: string;
     initialPackageId?: string;
+    referredByCode?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   switchDemoRole: (role: "member" | "admin") => void;
@@ -107,6 +108,7 @@ interface AjoContextValue {
   reviewKyc: (kycId: string, decision: "verified" | "rejected", reason?: string) => void;
   toggleUserSuspension: (userId: string) => void;
   assignSubscriptionSlot: (subscriptionId: string, slotNumber: number) => void;
+  approveReferral: (referredUserId: string) => { ok: boolean; error?: string };
   adminCreditPayoutWallet: (params: {
     userId: string;
     amountKobo: number;
@@ -410,6 +412,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       password: string;
       location?: string;
       initialPackageId?: string;
+      referredByCode?: string;
     }) => {
       const normalized = params.email.trim().toLowerCase();
       if (!normalized || !params.fullName.trim()) {
@@ -418,6 +421,9 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
       const refCode = `GLK-${params.fullName.trim().slice(0, 3).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
+      const cleanReferredBy = params.referredByCode
+        ? params.referredByCode.trim().toUpperCase()
+        : null;
 
       if (isLiveSupabase) {
         const supabase = createClient();
@@ -440,7 +446,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // Update profile with phone
+        // Update profile with phone, referral_code, and optional referred_by_code (pending until plan consistency)
         await supabase
           .from("users")
           .upsert({
@@ -448,6 +454,9 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
             email: normalized,
             full_name: params.fullName.trim(),
             phone: params.phone.trim() || "09075752917",
+            referral_code: refCode,
+            referred_by_code: cleanReferredBy,
+            referral_status: cleanReferredBy ? "pending" : null,
           })
           .select();
 
@@ -483,6 +492,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         location: params.location?.trim() || "Umuahia, Abia State",
         referral_code: refCode,
         referrals_count: 0,
+        referred_by_code: cleanReferredBy,
+        referral_status: cleanReferredBy ? "pending" : null,
         role: "member",
         status: "active",
         bank_name: "",
@@ -1435,6 +1446,75 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     [currentUser, isLiveSupabase]
   );
 
+  const approveReferral = useCallback(
+    (referredUserId: string) => {
+      if (!currentUser || currentUser.role !== "admin") {
+        return { ok: false, error: "Admin role required." };
+      }
+      const referredUser = state.users.find((u) => u.id === referredUserId);
+      if (!referredUser || !referredUser.referred_by_code) {
+        return { ok: false, error: "No referral code recorded for this member." };
+      }
+      if (referredUser.referral_status === "approved") {
+        return { ok: false, error: "This referral has already been counted." };
+      }
+
+      const codeUpper = referredUser.referred_by_code.trim().toUpperCase();
+      const referrer = state.users.find(
+        (u) => (u.referral_code || "").trim().toUpperCase() === codeUpper
+      );
+      if (!referrer) {
+        return {
+          ok: false,
+          error: `Could not find a member with referral code ${codeUpper}.`,
+        };
+      }
+
+      const nextCount = (referrer.referrals_count || 0) + 1;
+      const log = writeAudit({
+        actor_id: currentUser.id,
+        actor_name: currentUser.full_name,
+        action: "ADMIN_REFERRAL_APPROVED",
+        entity_type: "user",
+        entity_id: referrer.id,
+        amount_kobo: 0,
+        fee_kobo: 0,
+        reference: `${codeUpper} (${referredUser.full_name})`,
+      });
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("users")
+            .update({ referral_status: "approved" })
+            .eq("id", referredUser.id);
+          void supabase
+            .from("users")
+            .update({ referrals_count: nextCount })
+            .eq("id", referrer.id);
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => {
+          if (u.id === referredUser.id) {
+            return { ...u, referral_status: "approved" };
+          }
+          if (u.id === referrer.id) {
+            return { ...u, referrals_count: nextCount };
+          }
+          return u;
+        }),
+        auditLogs: [log, ...prev.auditLogs],
+      }));
+
+      return { ok: true };
+    },
+    [currentUser, isLiveSupabase, state.users, writeAudit]
+  );
+
   const adminCreditPayoutWallet = useCallback(
     (params: { userId: string; amountKobo: number; reason: string }) => {
       if (!currentUser || currentUser.role !== "admin") {
@@ -1617,6 +1697,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       reviewKyc,
       toggleUserSuspension,
       assignSubscriptionSlot,
+      approveReferral,
       adminCreditPayoutWallet,
       adminProcessWithdrawal,
       resetDemoData,
@@ -1646,6 +1727,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       reviewKyc,
       toggleUserSuspension,
       assignSubscriptionSlot,
+      approveReferral,
       adminCreditPayoutWallet,
       adminProcessWithdrawal,
       resetDemoData,

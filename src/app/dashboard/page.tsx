@@ -698,39 +698,73 @@ export default function MemberDashboardPage() {
                   )}
 
                   {/* Referral Bonus Strip */}
-                  <div className="rounded-xl border border-stone-200 bg-white p-5">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
-                        <Gift className="h-4 w-4 text-[#B48A2C]" /> Referral Rice Bonus
-                      </span>
-                      <span className="text-xs font-bold text-[#083D2C]">
-                        {referralsCount} / 10
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-stone-500">
-                      {referralsCount >= 10
-                        ? "Unlocked: Extra 10kg Bag of Rice"
-                        : referralsCount >= 5
-                        ? "Unlocked: Extra 5kg Bag of Rice (refer 5 more for 10kg)"
-                        : `Refer ${5 - referralsCount} more friends for an Extra 5kg Bag of Rice`}
-                    </p>
-                    <div className="mt-3 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
-                      <span className="font-mono font-bold text-stone-800">
-                        {currentUser.referral_code || "GLK-SAVER"}
-                      </span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard?.writeText(
-                            currentUser.referral_code || "GLK-SAVER"
-                          );
-                          showToast("Referral code copied");
-                        }}
-                        className="font-semibold text-[#083D2C] hover:underline cursor-pointer"
-                      >
-                        Copy code
-                      </button>
-                    </div>
-                  </div>
+                  {(() => {
+                    const myRefCode = currentUser.referral_code || "GLK-SAVER";
+                    const origin =
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : "https://goodlucks-kitty.vercel.app";
+                    const refLink = `${origin}/register?ref=${encodeURIComponent(myRefCode)}`;
+                    const waShareUrl = `https://wa.me/?text=${encodeURIComponent(
+                      `Save small-small for 2027 Foodstuffs, Provisions, or Cash Thrift with Goodluck's Kitty! Use my referral link to sign up: ${refLink}`
+                    )}`;
+                    return (
+                      <div className="rounded-xl border border-stone-200 bg-white p-5">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
+                            <Gift className="h-4 w-4 text-[#B48A2C]" /> Referral Rice Bonus
+                          </span>
+                          <span className="text-xs font-bold text-[#083D2C]">
+                            {referralsCount} / 10
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-stone-600">
+                          {referralsCount >= 10
+                            ? "Unlocked: Extra 10kg Bag of Rice"
+                            : referralsCount >= 5
+                            ? "Unlocked: Extra 5kg Bag of Rice (refer 5 more for 10kg)"
+                            : `Refer ${5 - referralsCount} more consistent savers for an Extra 5kg Bag of Rice`}
+                        </p>
+                        <p className="mt-1 text-[11px] text-stone-400">
+                          Counts once your referred friend selects a plan, keeps up with payments, and is approved by Admin.
+                        </p>
+                        <div className="mt-3 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
+                          <span className="font-mono font-bold text-stone-800">
+                            {myRefCode}
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard?.writeText(myRefCode);
+                              showToast("Referral code copied");
+                            }}
+                            className="font-semibold text-[#083D2C] hover:underline cursor-pointer"
+                          >
+                            Copy code
+                          </button>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(refLink);
+                              showToast("Referral signup link copied!");
+                            }}
+                            className="rounded-lg border border-stone-300 bg-white py-1.5 text-[11px] font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                          >
+                            Copy Invite Link
+                          </button>
+                          <a
+                            href={waShareUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-lg bg-[#083D2C] py-1.5 text-center text-[11px] font-semibold text-white hover:bg-[#063022]"
+                          >
+                            Share on WhatsApp
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Recent Activity */}
                   <div className="rounded-xl border border-stone-200 bg-white p-5">

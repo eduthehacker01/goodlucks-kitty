@@ -72,6 +72,7 @@ export default function AdminPortalPage() {
     reviewKyc,
     toggleUserSuspension,
     assignSubscriptionSlot,
+    approveReferral,
     adminCreditPayoutWallet,
     adminProcessWithdrawal,
   } = useAjo();
@@ -1153,8 +1154,60 @@ export default function AdminPortalPage() {
                           <td className="px-5 py-3.5 font-bold text-[#083D2C] tabular-nums">
                             {formatNairaFromKobo(paid)}
                           </td>
-                          <td className="px-5 py-3.5 font-semibold text-stone-700">
-                            {u.referrals_count || 0}
+                          <td className="px-5 py-3.5 text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-stone-800">
+                                {u.referrals_count || 0}
+                              </span>
+                              {(u.referrals_count || 0) >= 10 ? (
+                                <span className="rounded bg-[#E5C158]/30 px-1.5 py-0.5 text-[10px] font-bold text-stone-900">
+                                  10kg Rice
+                                </span>
+                              ) : (u.referrals_count || 0) >= 5 ? (
+                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#083D2C]">
+                                  5kg Rice
+                                </span>
+                              ) : null}
+                            </div>
+                            {u.referred_by_code && (() => {
+                              const referrer = state.users.find(
+                                (r) =>
+                                  (r.referral_code || "").toUpperCase() ===
+                                  u.referred_by_code?.toUpperCase()
+                              );
+                              return (
+                                <div className="mt-1 space-y-1 text-[10px]">
+                                  <span className="block text-stone-500">
+                                    By:{" "}
+                                    <strong className="font-mono text-stone-700">
+                                      {u.referred_by_code}
+                                    </strong>
+                                    {referrer ? ` (${referrer.full_name.split(" ")[0]})` : ""}
+                                  </span>
+                                  {u.referral_status === "approved" ? (
+                                    <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">
+                                      Referral Counted ✓
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const res = approveReferral(u.id);
+                                        showToast(
+                                          res.ok
+                                            ? `Referral approved! Credited +1 to ${referrer?.full_name || u.referred_by_code}`
+                                            : res.error || "Could not approve referral"
+                                        );
+                                      }}
+                                      className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-900 hover:bg-amber-200 cursor-pointer"
+                                      title="Approve once this member stays consistent on their plan"
+                                    >
+                                      Approve Referral
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="px-5 py-3.5 uppercase text-[11px] font-semibold text-stone-600">
                             {u.kyc_status}

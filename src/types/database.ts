@@ -28,6 +28,8 @@ export interface UserProfile {
   location?: string;
   referral_code?: string;
   referrals_count?: number;
+  referred_by_code?: string | null;
+  referral_status?: "pending" | "approved" | null;
   bank_name: string;
   bank_code: string;
   nuban_account_number: string;
