@@ -344,7 +344,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   // =========================================================================
   {
     id: "pkg-cash-daily-30k",
-    name: "Daily Cash Thrift — Pack ₦30,000",
+    name: "₦650/day → Pack ₦30,000",
     category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
@@ -364,7 +364,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-daily-50k",
-    name: "Daily Cash Thrift — Pack ₦50,000",
+    name: "₦1,050/day → Pack ₦50,000",
     category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
@@ -384,7 +384,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-daily-65k",
-    name: "Daily Cash Thrift — Pack ₦65,000",
+    name: "₦1,350/day → Pack ₦65,000",
     category: "cash_daily",
     frequency: "daily",
     badge: "10 PARTICIPANTS",
@@ -404,7 +404,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-weekly-50k",
-    name: "Weekly Cash Thrift — Pack ₦50,000",
+    name: "₦2,700/week → Pack ₦50,000",
     category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
@@ -424,7 +424,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-weekly-70k",
-    name: "Weekly Cash Thrift — Pack ₦70,000",
+    name: "₦3,700/week → Pack ₦70,000",
     category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
@@ -444,7 +444,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-weekly-90k",
-    name: "Weekly Cash Thrift — Pack ₦90,000",
+    name: "₦4,750/week → Pack ₦90,000",
     category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
@@ -464,7 +464,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-weekly-110k",
-    name: "Weekly Cash Thrift — Pack ₦110,000",
+    name: "₦6,000/week → Pack ₦110,000",
     category: "cash_weekly",
     frequency: "weekly",
     badge: "20 PARTICIPANTS",
@@ -484,7 +484,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-monthly-120k",
-    name: "Monthly Cash Thrift — Pack ₦120,000",
+    name: "₦10,500/month → Pack ₦120,000",
     category: "cash_monthly",
     frequency: "monthly",
     badge: "12 PARTICIPANTS (JAN–DEC)",
@@ -504,7 +504,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-monthly-240k",
-    name: "Monthly Cash Thrift — Pack ₦240,000",
+    name: "₦20,700/month → Pack ₦240,000",
     category: "cash_monthly",
     frequency: "monthly",
     badge: "12 PARTICIPANTS (JAN–DEC)",
@@ -524,7 +524,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-monthly-360k",
-    name: "Monthly Cash Thrift — Pack ₦360,000",
+    name: "₦30,700/month → Pack ₦360,000",
     category: "cash_monthly",
     frequency: "monthly",
     badge: "12 PARTICIPANTS (JAN–DEC)",
@@ -544,7 +544,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-monthly-480k",
-    name: "Monthly Cash Thrift — Pack ₦480,000",
+    name: "₦40,800/month → Pack ₦480,000",
     category: "cash_monthly",
     frequency: "monthly",
     badge: "12 PARTICIPANTS (JAN–DEC)",
@@ -564,7 +564,7 @@ export const KITTY_PACKAGES: KittyPackage[] = [
   },
   {
     id: "pkg-cash-monthly-600k",
-    name: "Monthly Cash Thrift — Pack ₦600,000",
+    name: "₦51,000/month → Pack ₦600,000",
     category: "cash_monthly",
     frequency: "monthly",
     badge: "12 PARTICIPANTS (JAN–DEC)",

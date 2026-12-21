@@ -197,8 +197,9 @@ export default function RegisterPage() {
               >
                 {packagesInCategory.map((pkg) => (
                   <option key={pkg.id} value={pkg.id}>
-                    {pkg.name} — {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/
-                    {pkg.unitLabel}
+                    {pkg.participantsRequired
+                      ? pkg.name
+                      : `${pkg.name} — ${formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}/${pkg.unitLabel} (Total ${formatNairaFromKobo(pkg.totalTargetKobo).replace(".00", "")})`}
                   </option>
                 ))}
               </select>
