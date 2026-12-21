@@ -36,6 +36,7 @@ import {
 import type { KycVerification, MemberSubscription } from "@/types/database";
 import { KittyPaymentModal } from "@/components/KittyPaymentModal";
 import { LinkCardModal } from "@/components/LinkCardModal";
+import { PaymentCalendarCard } from "@/components/PaymentCalendarCard";
 import { ReceiptModal, type ReceiptData } from "@/components/ReceiptModal";
 
 type MemberTab = "overview" | "cards" | "packages" | "payments" | "kyc";
@@ -547,8 +548,18 @@ export default function MemberDashboardPage() {
                   )}
                 </div>
 
-                {/* RIGHT COLUMN: RECENT TRANSACTIONS + REFERRAL RICE TRACKER */}
+                {/* RIGHT COLUMN: PAYMENT CALENDAR + REFERRAL RICE + RECENT ACTIVITY */}
                 <div className="space-y-6 lg:col-span-5">
+                  {mySubscriptions.length > 0 && (
+                    <PaymentCalendarCard
+                      subscriptions={mySubscriptions}
+                      payments={myPayments}
+                      memberName={currentUser.full_name}
+                      onPayClick={(sub, pkg) => setPayingTarget({ sub, pkg })}
+                      onNotify={(msg) => showToast(msg)}
+                    />
+                  )}
+
                   {/* Referral Bonus Strip */}
                   <div className="rounded-xl border border-stone-200 bg-white p-5">
                     <div className="flex items-center justify-between">

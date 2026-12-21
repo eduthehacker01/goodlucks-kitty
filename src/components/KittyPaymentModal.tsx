@@ -5,8 +5,11 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ImagePlus,
+  Repeat,
   Trash2,
   X,
 } from "lucide-react";
@@ -94,6 +97,7 @@ export function KittyPaymentModal({
   const [copiedAcct, setCopiedAcct] = useState<string>("");
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string>("");
+  const [showAutoTransferTip, setShowAutoTransferTip] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -233,6 +237,60 @@ export function KittyPaymentModal({
                 </p>
               </div>
             ))}
+          </div>
+
+          {/* Self-Service Bank Auto-Transfer Tip */}
+          <div className="rounded-xl border border-stone-200 bg-[#FAFAF8]">
+            <button
+              type="button"
+              onClick={() => setShowAutoTransferTip((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-[11px] font-bold text-[#083D2C] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Repeat className="h-3.5 w-3.5 text-[#B48A2C]" />
+                Want to pay automatically without reminders?
+              </span>
+              {showAutoTransferTip ? (
+                <ChevronUp className="h-3.5 w-3.5 text-stone-500" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 text-stone-500" />
+              )}
+            </button>
+            {showAutoTransferTip && (
+              <div className="border-t border-stone-200 px-3.5 py-3 text-[11px] leading-relaxed text-stone-600 space-y-1.5">
+                <p className="font-semibold text-stone-800">
+                  Set up a 1-time Scheduled / Recurring Transfer in your bank app (OPay, PalmPay, Moniepoint, Kuda, GTWorld, AccessMore, or Zenith):
+                </p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Open your bank app → tap <strong>Transfer</strong> → choose{" "}
+                    <strong>Scheduled / Recurring Transfer</strong>.
+                  </li>
+                  <li>
+                    Enter <strong>{bankAccounts[0].bankName}</strong> ·{" "}
+                    <span className="font-mono font-bold text-stone-900">
+                      {bankAccounts[0].accountNumber}
+                    </span>{" "}
+                    ({bankAccounts[0].accountName}).
+                  </li>
+                  <li>
+                    Set amount to{" "}
+                    <strong>
+                      {formatNairaFromKobo(pkg.rateKobo).replace(".00", "")}
+                    </strong>{" "}
+                    repeating{" "}
+                    <strong>
+                      {pkg.frequency === "daily"
+                        ? "Every Day"
+                        : pkg.frequency === "weekly"
+                        ? "Every Saturday"
+                        : "Every 30th of the Month"}
+                    </strong>
+                    .
+                  </li>
+                </ol>
+              </div>
+            )}
           </div>
 
           {/* Sender Confirmation Fields */}

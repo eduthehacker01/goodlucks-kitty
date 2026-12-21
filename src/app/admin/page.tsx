@@ -12,6 +12,7 @@ import {
   Home,
   Loader2,
   LogOut,
+  MessageCircle,
   Plus,
   Search,
   Users,
@@ -20,6 +21,7 @@ import {
 import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
 import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
+import { buildAdminWhatsAppReminderUrl } from "@/lib/reminders";
 
 type AdminTab = "overview" | "payments" | "members" | "ledger";
 
@@ -762,7 +764,25 @@ export default function AdminPortalPage() {
                           <td className="px-5 py-3.5 uppercase text-[11px] font-semibold text-stone-600">
                             {u.kyc_status}
                           </td>
-                          <td className="px-5 py-3.5 text-right space-x-3">
+                          <td className="px-5 py-3.5 text-right space-x-3 whitespace-nowrap">
+                            {u.phone && (
+                              <a
+                                href={buildAdminWhatsAppReminderUrl(
+                                  u,
+                                  subs[0]
+                                    ? KITTY_PACKAGES.find(
+                                        (p) => p.id === subs[0].package_id
+                                      )
+                                    : null
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-[#083D2C] hover:bg-emerald-100"
+                                title="Send WhatsApp payment reminder"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" /> Remind
+                              </a>
+                            )}
                             {kyc && u.kyc_status !== "verified" && (
                               <button
                                 onClick={() => {
