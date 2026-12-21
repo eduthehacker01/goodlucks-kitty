@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2, ExternalLink, MessageCircle } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
-import { KITTY_PACKAGES, type PackageCategory } from "@/lib/packages";
+import {
+  GOODLUCK_CONTACT,
+  KITTY_PACKAGES,
+  type PackageCategory,
+} from "@/lib/packages";
 import { formatNairaFromKobo } from "@/lib/format";
 
 const SCHEME_OPTIONS: { id: PackageCategory; label: string }[] = [
@@ -30,6 +34,8 @@ export default function RegisterPage() {
   const [selectedPackageId, setSelectedPackageId] = useState("pkg-cash-daily-30k");
   const [referralCode, setReferralCode] = useState("");
   const [password, setPassword] = useState("");
+  const [clickedWhatsAppGroup, setClickedWhatsAppGroup] = useState(false);
+  const [confirmedWhatsAppGroup, setConfirmedWhatsAppGroup] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -67,6 +73,12 @@ export default function RegisterPage() {
     setError("");
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (!clickedWhatsAppGroup || !confirmedWhatsAppGroup) {
+      setError(
+        "Please click the WhatsApp Group link below to join our official community before creating your account."
+      );
       return;
     }
     setLoading(true);
@@ -257,10 +269,50 @@ export default function RegisterPage() {
               />
             </div>
 
+            {/* STEP 3: MANDATORY WHATSAPP GROUP JOIN */}
+            <div className="rounded-xl border border-[#083D2C]/25 bg-emerald-50/50 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#083D2C]">
+                  3. Join Goodluck&apos;s Kitty WhatsApp Group{" "}
+                  <span className="text-red-600">*</span>
+                </span>
+                {clickedWhatsAppGroup && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <CheckCircle2 className="h-3 w-3" /> Opened
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-stone-600">
+                Mandatory for all savers: click below to join our official WhatsApp group for updates, group slot alerts, and delivery notices.
+              </p>
+              <a
+                href={GOODLUCK_CONTACT.whatsappGroupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setClickedWhatsAppGroup(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#25D366] px-3.5 py-2.5 text-xs font-bold text-stone-950 hover:bg-[#1ebe5b] transition"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Click to Join Official WhatsApp Group
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <label className="flex items-start gap-2 pt-1 text-[11px] font-medium text-stone-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmedWhatsAppGroup}
+                  onChange={(e) => setConfirmedWhatsAppGroup(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-stone-300 text-[#083D2C] focus:ring-[#083D2C]"
+                />
+                <span>
+                  I have clicked the link and joined the official Goodluck&apos;s Kitty WhatsApp Group.
+                </span>
+              </label>
+            </div>
+
             <button
               type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-2.5 text-sm font-semibold text-white hover:bg-[#063022] transition cursor-pointer"
+              disabled={loading || !clickedWhatsAppGroup || !confirmedWhatsAppGroup}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-2.5 text-sm font-semibold text-white hover:bg-[#063022] disabled:cursor-not-allowed disabled:opacity-45 transition cursor-pointer"
             >
               {loading ? "Creating account..." : "Create account"}
               <ArrowRight className="h-4 w-4" />

@@ -14,12 +14,14 @@ import {
   FileSpreadsheet,
   Home,
   ImagePlus,
+  KeyRound,
   Loader2,
   LogOut,
   MessageCircle,
   Plus,
   Search,
   Send,
+  ShieldCheck,
   Trash2,
   Users,
   X,
@@ -28,6 +30,7 @@ import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
 import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
 import { buildAdminWhatsAppReminderUrl } from "@/lib/reminders";
+import { createClient } from "@/lib/supabase/client";
 import type { WithdrawalRequest } from "@/types/database";
 
 function compressProofImage(file: File): Promise<string> {
@@ -57,7 +60,7 @@ function compressProofImage(file: File): Promise<string> {
   });
 }
 
-type AdminTab = "overview" | "payments" | "withdrawals" | "members" | "ledger";
+type AdminTab = "overview" | "payments" | "withdrawals" | "members" | "ledger" | "security";
 
 export default function AdminPortalPage() {
   const {
@@ -106,6 +109,15 @@ export default function AdminPortalPage() {
   const [payoutProofNote, setPayoutProofNote] = useState("");
   const [payoutProofPreview, setPayoutProofPreview] = useState<string | null>(null);
   const [payoutProofError, setPayoutProofError] = useState("");
+
+  // Admin Change Password state
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [confirmAdminPassword, setConfirmAdminPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -299,7 +311,59 @@ export default function AdminPortalPage() {
     },
     { id: "members", label: "Members", icon: Users },
     { id: "ledger", label: "Audit Log", icon: FileSpreadsheet },
+    { id: "security", label: "Security & Password", icon: KeyRound },
   ];
+
+  const handleChangeAdminPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMessage(null);
+    if (newAdminPassword.length < 8) {
+      setPasswordMessage({
+        type: "error",
+        text: "New password must be at least 8 characters long.",
+      });
+      return;
+    }
+    if (newAdminPassword !== confirmAdminPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "Passwords do not match. Please re-type carefully.",
+      });
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const supabase = createClient();
+      if (!supabase) {
+        setPasswordMessage({
+          type: "error",
+          text: "Live authentication service is not configured.",
+        });
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({
+        password: newAdminPassword,
+      });
+      if (error) {
+        setPasswordMessage({ type: "error", text: error.message });
+      } else {
+        setNewAdminPassword("");
+        setConfirmAdminPassword("");
+        setPasswordMessage({
+          type: "success",
+          text: "Admin password updated successfully! Only your new password will work from now on.",
+        });
+        showToast("Admin password changed successfully!");
+      }
+    } catch {
+      setPasswordMessage({
+        type: "error",
+        text: "Could not update password. Please try again.",
+      });
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen bg-[#FAFAF8] text-stone-900">
@@ -1257,6 +1321,82 @@ export default function AdminPortalPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "security" && (
+            <div className="max-w-lg space-y-6">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-stone-950">
+                  Admin Security &amp; Password
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Change your Admin login password so only you have access to approve payments and manage payouts.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-4">
+                <div className="flex items-center gap-3 rounded-xl bg-emerald-50/70 p-3.5 text-xs text-[#083D2C]">
+                  <ShieldCheck className="h-5 w-5 shrink-0" />
+                  <div>
+                    <p className="font-bold">Signed in as: {currentUser.email}</p>
+                    <p className="text-[11px] text-stone-600">
+                      Your new password takes effect immediately across all devices.
+                    </p>
+                  </div>
+                </div>
+
+                {passwordMessage && (
+                  <div
+                    className={`rounded-lg px-3.5 py-2.5 text-xs font-semibold ${
+                      passwordMessage.type === "success"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : "bg-red-50 text-red-700 border border-red-200"
+                    }`}
+                  >
+                    {passwordMessage.text}
+                  </div>
+                )}
+
+                <form onSubmit={handleChangeAdminPassword} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      New Admin Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      placeholder="At least 8 characters (letters, numbers & symbol)"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={confirmAdminPassword}
+                      onChange={(e) => setConfirmAdminPassword(e.target.value)}
+                      placeholder="Re-enter your new password"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-2.5 text-xs font-bold text-white hover:bg-[#063022] disabled:opacity-50 cursor-pointer"
+                  >
+                    <KeyRound className="h-4 w-4 text-[#E5C158]" />
+                    {changingPassword ? "Updating Password..." : "Update Admin Password"}
+                  </button>
+                </form>
               </div>
             </div>
           )}
