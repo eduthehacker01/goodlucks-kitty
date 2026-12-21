@@ -11,19 +11,7 @@ import React, {
 import { INITIAL_SEED_STATE, type AjoState } from "@/lib/seed-data";
 import { generateTransactionRef } from "@/lib/format";
 import { KITTY_PACKAGES } from "@/lib/packages";
-import {
-  firebaseRefreshToken,
-  firebaseSignIn,
-  firebaseSignUp,
-  fsDeleteDoc,
-  fsGetDoc,
-  fsListCollection,
-  fsPatchDoc,
-  fsQueryByField,
-  fsSetDoc,
-  isFirebaseConfigured,
-  type FirebaseAuthSession,
-} from "@/lib/firebase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type {
   AuditLog,
   KittyPayment,
@@ -37,7 +25,6 @@ import type {
 
 const STORAGE_KEY = "goodlucks_kitty_state_v2";
 const SESSION_KEY = "goodlucks_kitty_user_id_v2";
-const FB_SESSION_KEY = "goodlucks_kitty_fb_session_v1";
 
 interface SubmitKycInput {
   full_name: string;
@@ -54,7 +41,7 @@ interface AjoContextValue {
   state: AjoState;
   currentUser: UserProfile | null;
   isHydrated: boolean;
-  isLiveFirebase: boolean;
+  isLiveSupabase: boolean;
 
   login: (email: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
   signUp: (params: {
@@ -124,84 +111,117 @@ const EMPTY_STATE: AjoState = {
 const AjoContext = createContext<AjoContextValue | null>(null);
 
 export function AjoProvider({ children }: { children: React.ReactNode }) {
-  const isLiveFirebase = isFirebaseConfigured();
+  const isLiveSupabase = isSupabaseConfigured();
   const [state, setState] = useState<AjoState>(
-    isLiveFirebase ? EMPTY_STATE : INITIAL_SEED_STATE
+    isLiveSupabase ? EMPTY_STATE : INITIAL_SEED_STATE
   );
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [fbSession, setFbSession] = useState<FirebaseAuthSession | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
-  const loadFirebaseData = useCallback(async (session: FirebaseAuthSession) => {
-    const profile = await fsGetDoc<UserProfile>("users", session.uid, session.idToken);
+  const loadSupabaseData = useCallback(async (uid: string) => {
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const { data: profile } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", uid)
+      .maybeSingle();
+
     if (!profile) {
       setState(EMPTY_STATE);
       return;
     }
 
-    if (profile.role === "admin") {
-      const [users, subscriptions, kittyPayments, linkedCards, kycVerifications, auditLogs] =
+    const userRow = profile as UserProfile;
+
+    if (userRow.role === "admin") {
+      const [usersRes, subsRes, payRes, cardsRes, kycRes, logsRes] =
         await Promise.all([
-          fsListCollection<UserProfile>("users", session.idToken),
-          fsListCollection<MemberSubscription>("subscriptions", session.idToken),
-          fsListCollection<KittyPayment>("kitty_payments", session.idToken),
-          fsListCollection<LinkedCard>("linked_cards", session.idToken),
-          fsListCollection<KycVerification>("kyc_verifications", session.idToken),
-          fsListCollection<AuditLog>("audit_logs", session.idToken),
+          supabase.from("users").select("*").order("created_at", { ascending: false }),
+          supabase.from("member_subscriptions").select("*").order("created_at", { ascending: false }),
+          supabase.from("kitty_payments").select("*").order("paid_at", { ascending: false }),
+          supabase.from("linked_cards").select("*").order("created_at", { ascending: false }),
+          supabase.from("kyc_verifications").select("*").order("created_at", { ascending: false }),
+          supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
         ]);
+
       setState({
         ...EMPTY_STATE,
-        users,
-        subscriptions,
-        kittyPayments,
-        linkedCards,
-        kycVerifications,
-        auditLogs: auditLogs.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        users: (usersRes.data as UserProfile[]) || [userRow],
+        subscriptions: (subsRes.data as MemberSubscription[]) || [],
+        kittyPayments: (payRes.data as KittyPayment[]) || [],
+        linkedCards: (cardsRes.data as LinkedCard[]) || [],
+        kycVerifications: (kycRes.data as KycVerification[]) || [],
+        auditLogs: (logsRes.data as AuditLog[]) || [],
       });
     } else {
-      const [subscriptions, kittyPayments, linkedCards] = await Promise.all([
-        fsQueryByField<MemberSubscription>("subscriptions", "user_id", session.uid, session.idToken),
-        fsQueryByField<KittyPayment>("kitty_payments", "user_id", session.uid, session.idToken),
-        fsQueryByField<LinkedCard>("linked_cards", "user_id", session.uid, session.idToken),
+      const [subsRes, payRes, cardsRes, kycRes] = await Promise.all([
+        supabase
+          .from("member_subscriptions")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("kitty_payments")
+          .select("*")
+          .eq("user_id", uid)
+          .order("paid_at", { ascending: false }),
+        supabase
+          .from("linked_cards")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("kyc_verifications")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
       ]);
+
       setState({
         ...EMPTY_STATE,
-        users: [profile],
-        subscriptions,
-        kittyPayments,
-        linkedCards,
+        users: [userRow],
+        subscriptions: (subsRes.data as MemberSubscription[]) || [],
+        kittyPayments: (payRes.data as KittyPayment[]) || [],
+        linkedCards: (cardsRes.data as LinkedCard[]) || [],
+        kycVerifications: (kycRes.data as KycVerification[]) || [],
       });
     }
   }, []);
 
-  // Hydrate Firebase session or local Demo storage
+  // Hydrate live Supabase Auth session OR local Demo storage
   useEffect(() => {
-    if (isLiveFirebase) {
-      const restore = async () => {
-        try {
-          const raw = localStorage.getItem(FB_SESSION_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw) as FirebaseAuthSession;
-            const refreshed = await firebaseRefreshToken(parsed.refreshToken);
-            const nextSession: FirebaseAuthSession = {
-              uid: refreshed.uid,
-              email: parsed.email,
-              idToken: refreshed.idToken,
-              refreshToken: refreshed.refreshToken,
-            };
-            localStorage.setItem(FB_SESSION_KEY, JSON.stringify(nextSession));
-            setFbSession(nextSession);
-            setCurrentUserId(nextSession.uid);
-            await loadFirebaseData(nextSession);
-          }
-        } catch {
-          localStorage.removeItem(FB_SESSION_KEY);
-        } finally {
-          setIsHydrated(true);
+    if (isLiveSupabase) {
+      const supabase = createClient();
+      if (!supabase) {
+        setIsHydrated(true);
+        return;
+      }
+
+      const init = async () => {
+        const { data } = await supabase.auth.getUser();
+        if (data.user) {
+          setCurrentUserId(data.user.id);
+          await loadSupabaseData(data.user.id);
         }
+        setIsHydrated(true);
       };
-      void restore();
-      return;
+      void init();
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user) {
+          setCurrentUserId(session.user.id);
+          void loadSupabaseData(session.user.id);
+        } else {
+          setCurrentUserId(null);
+          setState(EMPTY_STATE);
+        }
+      });
+
+      return () => subscription.unsubscribe();
     }
 
     try {
@@ -224,22 +244,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     setIsHydrated(true);
-  }, [isLiveFirebase, loadFirebaseData]);
+  }, [isLiveSupabase, loadSupabaseData]);
 
   useEffect(() => {
-    if (isLiveFirebase || !isHydrated) return;
+    if (isLiveSupabase || !isHydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore
     }
-  }, [state, isHydrated, isLiveFirebase]);
+  }, [state, isHydrated, isLiveSupabase]);
 
   useEffect(() => {
-    if (isLiveFirebase || !isHydrated) return;
+    if (isLiveSupabase || !isHydrated) return;
     if (currentUserId) localStorage.setItem(SESSION_KEY, currentUserId);
     else localStorage.removeItem(SESSION_KEY);
-  }, [currentUserId, isHydrated, isLiveFirebase]);
+  }, [currentUserId, isHydrated, isLiveSupabase]);
 
   const currentUser = useMemo(
     () => state.users.find((u) => u.id === currentUserId) || null,
@@ -250,35 +270,47 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     (entry: Omit<AuditLog, "id" | "created_at">) => {
       const log: AuditLog = {
         ...entry,
-        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `aud-${Date.now()}`,
         created_at: new Date().toISOString(),
       };
-      if (isLiveFirebase && fbSession) {
-        void fsSetDoc("audit_logs", log.id, log, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("audit_logs").insert({
+            actor_id: log.actor_id,
+            actor_name: log.actor_name,
+            action: log.action,
+            entity_type: log.entity_type,
+            amount_kobo: log.amount_kobo,
+            fee_kobo: log.fee_kobo,
+            reference: log.reference,
+          });
+        }
       }
       return log;
     },
-    [fbSession, isLiveFirebase]
+    [isLiveSupabase]
   );
 
+  // ==================== AUTH ACTIONS ====================
   const login = useCallback(
     async (email: string, password?: string) => {
       const normalized = email.trim().toLowerCase();
 
-      if (isLiveFirebase) {
-        try {
-          const session = await firebaseSignIn(normalized, password || "");
-          localStorage.setItem(FB_SESSION_KEY, JSON.stringify(session));
-          setFbSession(session);
-          setCurrentUserId(session.uid);
-          await loadFirebaseData(session);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (!supabase) return { ok: false, error: "Supabase client unavailable." };
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: normalized,
+          password: password || "",
+        });
+        if (error) return { ok: false, error: error.message };
+        if (data.user) {
+          setCurrentUserId(data.user.id);
+          await loadSupabaseData(data.user.id);
           return { ok: true };
-        } catch (err) {
-          return {
-            ok: false,
-            error: err instanceof Error ? err.message : "Invalid email or password.",
-          };
         }
+        return { ok: false, error: "Could not sign in." };
       }
 
       const found = state.users.find(
@@ -302,7 +334,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       setCurrentUserId(found.id);
       return { ok: true };
     },
-    [isLiveFirebase, loadFirebaseData, state.users]
+    [isLiveSupabase, loadSupabaseData, state.users]
   );
 
   const signUp = useCallback(
@@ -322,58 +354,55 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const refCode = `GLK-${params.fullName.trim().slice(0, 3).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
 
-      if (isLiveFirebase) {
-        try {
-          const session = await firebaseSignUp(normalized, params.password);
-          const newUser: UserProfile = {
-            id: session.uid,
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (!supabase) return { ok: false, error: "Supabase client unavailable." };
+        const { data, error } = await supabase.auth.signUp({
+          email: normalized,
+          password: params.password,
+          options: {
+            data: {
+              full_name: params.fullName.trim(),
+              phone: params.phone.trim(),
+            },
+          },
+        });
+        if (error) return { ok: false, error: error.message };
+        if (!data.user) {
+          return {
+            ok: false,
+            error: "Please check your email to confirm your account before signing in.",
+          };
+        }
+
+        // Update profile with phone
+        await supabase
+          .from("users")
+          .upsert({
+            id: data.user.id,
             email: normalized,
             full_name: params.fullName.trim(),
             phone: params.phone.trim() || "09075752917",
-            location: params.location?.trim() || "Umuahia, Abia State",
-            referral_code: refCode,
-            referrals_count: 0,
-            role: "member",
+          })
+          .select();
+
+        if (
+          params.initialPackageId &&
+          KITTY_PACKAGES.some((p) => p.id === params.initialPackageId)
+        ) {
+          await supabase.from("member_subscriptions").insert({
+            user_id: data.user.id,
+            package_id: params.initialPackageId,
             status: "active",
-            bank_name: "",
-            bank_code: "",
-            nuban_account_number: "",
-            account_name: "",
-            kyc_status: "unverified",
-            created_at: now,
-          };
-
-          await fsSetDoc("users", session.uid, newUser, session.idToken);
-
-          if (
-            params.initialPackageId &&
-            KITTY_PACKAGES.some((p) => p.id === params.initialPackageId)
-          ) {
-            const subId = `sub-${Date.now()}`;
-            const sub: MemberSubscription = {
-              id: subId,
-              user_id: session.uid,
-              package_id: params.initialPackageId,
-              status: "active",
-              start_date: now.split("T")[0],
-              units_paid: 0,
-              total_paid_kobo: 0,
-              created_at: now,
-            };
-            await fsSetDoc("subscriptions", subId, sub, session.idToken);
-          }
-
-          localStorage.setItem(FB_SESSION_KEY, JSON.stringify(session));
-          setFbSession(session);
-          setCurrentUserId(session.uid);
-          await loadFirebaseData(session);
-          return { ok: true };
-        } catch (err) {
-          return {
-            ok: false,
-            error: err instanceof Error ? err.message : "Sign up failed.",
-          };
+            start_date: now.split("T")[0],
+            units_paid: 0,
+            total_paid_kobo: 0,
+          });
         }
+
+        setCurrentUserId(data.user.id);
+        await loadSupabaseData(data.user.id);
+        return { ok: true };
       }
 
       if (state.users.some((u) => u.email.toLowerCase() === normalized)) {
@@ -437,26 +466,27 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       setCurrentUserId(newUserId);
       return { ok: true };
     },
-    [isLiveFirebase, loadFirebaseData, state.users, writeAudit]
+    [isLiveSupabase, loadSupabaseData, state.users, writeAudit]
   );
 
   const logout = useCallback(async () => {
-    if (isLiveFirebase) {
-      localStorage.removeItem(FB_SESSION_KEY);
-      setFbSession(null);
+    if (isLiveSupabase) {
+      const supabase = createClient();
+      await supabase?.auth.signOut();
       setState(EMPTY_STATE);
     }
     setCurrentUserId(null);
-  }, [isLiveFirebase]);
+  }, [isLiveSupabase]);
 
   const switchDemoRole = useCallback(
     (role: "member" | "admin") => {
-      if (isLiveFirebase) return;
+      if (isLiveSupabase) return;
       setCurrentUserId(role === "admin" ? "usr-admin-01" : "usr-mem-01");
     },
-    [isLiveFirebase]
+    [isLiveSupabase]
   );
 
+  // ==================== MEMBER ACTIONS ====================
   const enrollInPackage = useCallback(
     (packageId: string) => {
       if (!currentUser) return { ok: false, error: "Please log in first." };
@@ -476,7 +506,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
       const newSub: MemberSubscription = {
-        id: `sub-${Date.now()}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `sub-${Date.now()}`,
         user_id: currentUser.id,
         package_id: packageId,
         status: "active",
@@ -497,8 +527,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: pkg.name.toUpperCase(),
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsSetDoc("subscriptions", newSub.id, newSub, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("member_subscriptions")
+            .insert({
+              id: newSub.id,
+              user_id: newSub.user_id,
+              package_id: newSub.package_id,
+              status: newSub.status,
+              start_date: newSub.start_date,
+              units_paid: 0,
+              total_paid_kobo: 0,
+            })
+            .then(() => loadSupabaseData(currentUser.id));
+        }
       }
 
       setState((prev) => ({
@@ -509,7 +553,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, subscription: newSub };
     },
-    [currentUser, fbSession, isLiveFirebase, state.subscriptions, writeAudit]
+    [currentUser, isLiveSupabase, loadSupabaseData, state.subscriptions, writeAudit]
   );
 
   const recordKittyPayment = useCallback(
@@ -530,7 +574,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       const pkg = KITTY_PACKAGES.find((p) => p.id === params.packageId);
 
       const newPayment: KittyPayment = {
-        id: `kp-${Date.now()}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `kp-${Date.now()}`,
         transaction_ref: params.reference,
         receipt_number: params.receiptNumber,
         user_id: currentUser.id,
@@ -558,26 +602,40 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: params.reference,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsSetDoc("kitty_payments", newPayment.id, newPayment, fbSession.idToken);
-        if (paymentStatus === "success") {
-          const sub = state.subscriptions.find(
-            (s) => s.id === params.subscriptionId
-          );
-          if (sub) {
-            const nextUnits = sub.units_paid + params.unitsCovered;
-            const nextPaid = sub.total_paid_kobo + params.amountKobo;
-            const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-            void fsPatchDoc(
-              "subscriptions",
-              sub.id,
-              {
-                units_paid: nextUnits,
-                total_paid_kobo: nextPaid,
-                status: isDone ? "completed" : sub.status,
-              },
-              fbSession.idToken
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("kitty_payments").insert({
+            id: newPayment.id,
+            transaction_ref: newPayment.transaction_ref,
+            receipt_number: newPayment.receipt_number,
+            user_id: newPayment.user_id,
+            subscription_id: newPayment.subscription_id,
+            package_id: newPayment.package_id,
+            units_covered: newPayment.units_covered,
+            amount_kobo: newPayment.amount_kobo,
+            payment_method: newPayment.payment_method,
+            status: newPayment.status,
+            paid_at: newPayment.paid_at,
+            notes: newPayment.notes,
+          });
+          if (paymentStatus === "success") {
+            const sub = state.subscriptions.find(
+              (s) => s.id === params.subscriptionId
             );
+            if (sub) {
+              const nextUnits = sub.units_paid + params.unitsCovered;
+              const nextPaid = sub.total_paid_kobo + params.amountKobo;
+              const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
+              void supabase
+                .from("member_subscriptions")
+                .update({
+                  units_paid: nextUnits,
+                  total_paid_kobo: nextPaid,
+                  status: isDone ? "completed" : sub.status,
+                })
+                .eq("id", sub.id);
+            }
           }
         }
       }
@@ -605,14 +663,14 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       return newPayment;
     },
-    [currentUser, fbSession, isLiveFirebase, state.subscriptions, writeAudit]
+    [currentUser, isLiveSupabase, state.subscriptions, writeAudit]
   );
 
   const submitKyc = useCallback(
     (input: SubmitKycInput) => {
       if (!currentUser) return;
       const newKyc: KycVerification = {
-        id: `kyc-${Date.now()}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `kyc-${Date.now()}`,
         user_id: currentUser.id,
         ...input,
         status: "pending",
@@ -630,14 +688,35 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: `KYC-${input.nuban_account_number.slice(-4)}`,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsSetDoc("kyc_verifications", newKyc.id, newKyc, fbSession.idToken);
-        void fsPatchDoc(
-          "users",
-          currentUser.id,
-          { ...input, kyc_status: "pending" },
-          fbSession.idToken
-        );
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("kyc_verifications").insert({
+            id: newKyc.id,
+            user_id: currentUser.id,
+            full_name: input.full_name,
+            phone: input.phone,
+            bank_name: input.bank_name,
+            bank_code: input.bank_code,
+            nuban_account_number: input.nuban_account_number,
+            account_name: input.account_name,
+            id_type: input.id_type,
+            id_number: input.id_number,
+            status: "pending",
+          });
+          void supabase
+            .from("users")
+            .update({
+              full_name: input.full_name,
+              phone: input.phone,
+              bank_name: input.bank_name,
+              bank_code: input.bank_code,
+              nuban_account_number: input.nuban_account_number,
+              account_name: input.account_name,
+              kyc_status: "pending",
+            })
+            .eq("id", currentUser.id);
+        }
       }
 
       setState((prev) => ({
@@ -652,21 +731,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [log, ...prev.auditLogs],
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, writeAudit]
+    [currentUser, isLiveSupabase, writeAudit]
   );
 
   const updateVirtualAccount = useCallback(
     (userId: string, accountNumber: string, bankName: string) => {
-      if (isLiveFirebase && fbSession) {
-        void fsPatchDoc(
-          "users",
-          userId,
-          {
-            virtual_account_number: accountNumber,
-            virtual_account_bank: bankName,
-          },
-          fbSession.idToken
-        );
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("users")
+            .update({
+              virtual_account_number: accountNumber,
+              virtual_account_bank: bankName,
+            })
+            .eq("id", userId);
+        }
       }
       setState((prev) => ({
         ...prev,
@@ -681,7 +761,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
     },
-    [fbSession, isLiveFirebase]
+    [isLiveSupabase]
   );
 
   const linkCard = useCallback(
@@ -697,7 +777,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (!currentUser) return null;
       const now = new Date().toISOString();
       const newCard: LinkedCard = {
-        id: `card-${Date.now()}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `card-${Date.now()}`,
         user_id: currentUser.id,
         brand: input.brand,
         last4: input.last4,
@@ -722,13 +802,29 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: `${input.brand.toUpperCase()}-${input.last4}`,
       });
 
-      if (isLiveFirebase && fbSession) {
-        state.linkedCards
-          .filter((c) => c.user_id === currentUser.id && c.is_default)
-          .forEach((c) =>
-            void fsPatchDoc("linked_cards", c.id, { is_default: false }, fbSession.idToken)
-          );
-        void fsSetDoc("linked_cards", newCard.id, newCard, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("linked_cards")
+            .update({ is_default: false })
+            .eq("user_id", currentUser.id)
+            .then(() =>
+              supabase.from("linked_cards").insert({
+                id: newCard.id,
+                user_id: newCard.user_id,
+                brand: newCard.brand,
+                last4: newCard.last4,
+                exp_month: newCard.exp_month,
+                exp_year: newCard.exp_year,
+                cardholder_name: newCard.cardholder_name,
+                bank_name: newCard.bank_name,
+                authorization_code: newCard.authorization_code,
+                is_default: true,
+                autosave_enabled: newCard.autosave_enabled,
+              })
+            );
+        }
       }
 
       setState((prev) => ({
@@ -744,14 +840,15 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       return newCard;
     },
-    [currentUser, fbSession, isLiveFirebase, state.linkedCards, writeAudit]
+    [currentUser, isLiveSupabase, writeAudit]
   );
 
   const removeCard = useCallback(
     (cardId: string) => {
       if (!currentUser) return;
-      if (isLiveFirebase && fbSession) {
-        void fsDeleteDoc("linked_cards", cardId, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) void supabase.from("linked_cards").delete().eq("id", cardId);
       }
       setState((prev) => {
         const remaining = prev.linkedCards.filter((c) => c.id !== cardId);
@@ -768,23 +865,26 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [currentUser, fbSession, isLiveFirebase]
+    [currentUser, isLiveSupabase]
   );
 
   const setDefaultCard = useCallback(
     (cardId: string) => {
       if (!currentUser) return;
-      if (isLiveFirebase && fbSession) {
-        state.linkedCards
-          .filter((c) => c.user_id === currentUser.id)
-          .forEach((c) =>
-            void fsPatchDoc(
-              "linked_cards",
-              c.id,
-              { is_default: c.id === cardId },
-              fbSession.idToken
-            )
-          );
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("linked_cards")
+            .update({ is_default: false })
+            .eq("user_id", currentUser.id)
+            .then(() =>
+              supabase
+                .from("linked_cards")
+                .update({ is_default: true })
+                .eq("id", cardId)
+            );
+        }
       }
       setState((prev) => ({
         ...prev,
@@ -793,7 +893,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, state.linkedCards]
+    [currentUser, isLiveSupabase]
   );
 
   const toggleCardAutosave = useCallback(
@@ -801,13 +901,14 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (!currentUser) return;
       const target = state.linkedCards.find((c) => c.id === cardId);
       if (!target) return;
-      if (isLiveFirebase && fbSession) {
-        void fsPatchDoc(
-          "linked_cards",
-          cardId,
-          { autosave_enabled: !target.autosave_enabled },
-          fbSession.idToken
-        );
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("linked_cards")
+            .update({ autosave_enabled: !target.autosave_enabled })
+            .eq("id", cardId);
+        }
       }
       setState((prev) => ({
         ...prev,
@@ -816,9 +917,10 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, state.linkedCards]
+    [currentUser, isLiveSupabase, state.linkedCards]
   );
 
+  // ==================== ADMIN ACTIONS ====================
   const confirmKittyPayment = useCallback(
     (paymentId: string) => {
       if (!currentUser || currentUser.role !== "admin") return;
@@ -837,30 +939,29 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: payment.transaction_ref,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsPatchDoc(
-          "kitty_payments",
-          paymentId,
-          { status: "success", confirmed_by: currentUser.id },
-          fbSession.idToken
-        );
-        const sub = state.subscriptions.find(
-          (s) => s.id === payment.subscription_id
-        );
-        if (sub) {
-          const nextUnits = sub.units_paid + payment.units_covered;
-          const nextPaid = sub.total_paid_kobo + payment.amount_kobo;
-          const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-          void fsPatchDoc(
-            "subscriptions",
-            sub.id,
-            {
-              units_paid: nextUnits,
-              total_paid_kobo: nextPaid,
-              status: isDone ? "completed" : sub.status,
-            },
-            fbSession.idToken
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("kitty_payments")
+            .update({ status: "success", confirmed_by: currentUser.id })
+            .eq("id", paymentId);
+          const sub = state.subscriptions.find(
+            (s) => s.id === payment.subscription_id
           );
+          if (sub) {
+            const nextUnits = sub.units_paid + payment.units_covered;
+            const nextPaid = sub.total_paid_kobo + payment.amount_kobo;
+            const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
+            void supabase
+              .from("member_subscriptions")
+              .update({
+                units_paid: nextUnits,
+                total_paid_kobo: nextPaid,
+                status: isDone ? "completed" : sub.status,
+              })
+              .eq("id", sub.id);
+          }
         }
       }
 
@@ -886,7 +987,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [log, ...prev.auditLogs],
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, state.kittyPayments, state.subscriptions, writeAudit]
+    [currentUser, isLiveSupabase, state.kittyPayments, state.subscriptions, writeAudit]
   );
 
   const adminLogOfflinePayment = useCallback(
@@ -910,7 +1011,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       const receipt = generateTransactionRef("RCP");
 
       const newPayment: KittyPayment = {
-        id: `kp-${Date.now()}`,
+        id: crypto.randomUUID ? crypto.randomUUID() : `kp-${Date.now()}`,
         transaction_ref: ref,
         receipt_number: receipt,
         user_id: params.userId,
@@ -936,21 +1037,36 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: ref,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsSetDoc("kitty_payments", newPayment.id, newPayment, fbSession.idToken);
-        const nextUnits = sub.units_paid + params.unitsCovered;
-        const nextPaid = sub.total_paid_kobo + params.amountKobo;
-        const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-        void fsPatchDoc(
-          "subscriptions",
-          sub.id,
-          {
-            units_paid: nextUnits,
-            total_paid_kobo: nextPaid,
-            status: isDone ? "completed" : sub.status,
-          },
-          fbSession.idToken
-        );
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase.from("kitty_payments").insert({
+            id: newPayment.id,
+            transaction_ref: newPayment.transaction_ref,
+            receipt_number: newPayment.receipt_number,
+            user_id: newPayment.user_id,
+            subscription_id: newPayment.subscription_id,
+            package_id: newPayment.package_id,
+            units_covered: newPayment.units_covered,
+            amount_kobo: newPayment.amount_kobo,
+            payment_method: "manual_transfer",
+            status: "success",
+            paid_at: newPayment.paid_at,
+            confirmed_by: currentUser.id,
+            notes: newPayment.notes,
+          });
+          const nextUnits = sub.units_paid + params.unitsCovered;
+          const nextPaid = sub.total_paid_kobo + params.amountKobo;
+          const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
+          void supabase
+            .from("member_subscriptions")
+            .update({
+              units_paid: nextUnits,
+              total_paid_kobo: nextPaid,
+              status: isDone ? "completed" : sub.status,
+            })
+            .eq("id", sub.id);
+        }
       }
 
       setState((prev) => ({
@@ -973,7 +1089,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [currentUser, fbSession, isLiveFirebase, state.subscriptions, state.users, writeAudit]
+    [currentUser, isLiveSupabase, state.subscriptions, state.users, writeAudit]
   );
 
   const reviewKyc = useCallback(
@@ -994,19 +1110,24 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: `KYC-${target.nuban_account_number.slice(-4)}`,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsPatchDoc(
-          "kyc_verifications",
-          kycId,
-          {
-            status: decision,
-            rejection_reason: decision === "rejected" ? reason || "Document mismatch" : null,
-            reviewed_by: currentUser.id,
-            reviewed_at: now,
-          },
-          fbSession.idToken
-        );
-        void fsPatchDoc("users", target.user_id, { kyc_status: decision }, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("kyc_verifications")
+            .update({
+              status: decision,
+              rejection_reason:
+                decision === "rejected" ? reason || "Document mismatch" : null,
+              reviewed_by: currentUser.id,
+              reviewed_at: now,
+            })
+            .eq("id", kycId);
+          void supabase
+            .from("users")
+            .update({ kyc_status: decision })
+            .eq("id", target.user_id);
+        }
       }
 
       setState((prev) => ({
@@ -1029,7 +1150,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [log, ...prev.auditLogs],
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, state.kycVerifications, writeAudit]
+    [currentUser, isLiveSupabase, state.kycVerifications, writeAudit]
   );
 
   const toggleUserSuspension = useCallback(
@@ -1050,8 +1171,14 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         reference: target.email,
       });
 
-      if (isLiveFirebase && fbSession) {
-        void fsPatchDoc("users", userId, { status: nextStatus }, fbSession.idToken);
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          void supabase
+            .from("users")
+            .update({ status: nextStatus })
+            .eq("id", userId);
+        }
       }
 
       setState((prev) => ({
@@ -1062,21 +1189,21 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [log, ...prev.auditLogs],
       }));
     },
-    [currentUser, fbSession, isLiveFirebase, state.users, writeAudit]
+    [currentUser, isLiveSupabase, state.users, writeAudit]
   );
 
   const resetDemoData = useCallback(() => {
-    if (isLiveFirebase) return;
+    if (isLiveSupabase) return;
     setState(INITIAL_SEED_STATE);
     localStorage.removeItem(STORAGE_KEY);
-  }, [isLiveFirebase]);
+  }, [isLiveSupabase]);
 
   const value = useMemo<AjoContextValue>(
     () => ({
       state,
       currentUser,
       isHydrated,
-      isLiveFirebase,
+      isLiveSupabase,
       login,
       signUp,
       logout,
@@ -1099,7 +1226,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       state,
       currentUser,
       isHydrated,
-      isLiveFirebase,
+      isLiveSupabase,
       login,
       signUp,
       logout,

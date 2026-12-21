@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
-import {
-  firebaseSendPasswordReset,
-  isFirebaseConfigured,
-} from "@/lib/firebase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -19,15 +16,18 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
 
-    if (isFirebaseConfigured()) {
-      try {
-        await firebaseSendPasswordReset(email.trim());
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Could not send reset email."
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          { redirectTo: `${window.location.origin}/login` }
         );
-        setLoading(false);
-        return;
+        if (resetErr) {
+          setError(resetErr.message);
+          setLoading(false);
+          return;
+        }
       }
     }
 
