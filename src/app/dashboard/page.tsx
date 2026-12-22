@@ -272,17 +272,21 @@ export default function MemberDashboardPage() {
   const handleSubmitKyc = (e: React.FormEvent) => {
     e.preventDefault();
     const bank = NIGERIAN_BANKS.find((b) => b.code === kycBankCode);
-    submitKyc({
-      full_name: kycFullName || currentUser.full_name,
-      phone: kycPhone || currentUser.phone,
+    const res = updateWithdrawalBank({
       bank_name: bank?.name || "Nigerian Bank",
       bank_code: kycBankCode,
-      nuban_account_number: kycNuban,
-      account_name: kycAccountName || currentUser.full_name.toUpperCase(),
-      id_type: kycIdType,
-      id_number: kycIdNumber || "NIN-VERIFIED",
+      nuban_account_number: kycNuban || currentUser.nuban_account_number || "",
+      account_name:
+        kycAccountName ||
+        kycFullName ||
+        currentUser.account_name ||
+        currentUser.full_name,
     });
-    showToast("Bank & ID details submitted for review.");
+    if (!res.ok) {
+      showToast(res.error || "Please enter a valid 10-digit NUBAN account number.");
+      return;
+    }
+    showToast("Bank details saved successfully!");
   };
 
   const navItems: { id: MemberTab; label: string; icon: typeof Home; badge?: string }[] = [
@@ -1464,7 +1468,7 @@ export default function MemberDashboardPage() {
             </div>
           )}
 
-          {/* ==================== PROFILE & BANK KYC ==================== */}
+          {/* ==================== PROFILE & BANK DETAILS ==================== */}
           {activeTab === "kyc" && (
             <div className="max-w-xl rounded-xl border border-stone-200 bg-white p-6">
               <div className="flex items-center justify-between border-b border-stone-100 pb-4">
@@ -1473,12 +1477,14 @@ export default function MemberDashboardPage() {
                     Profile &amp; Bank Details
                   </h1>
                   <p className="text-xs text-stone-500">
-                    10-digit Nigerian NUBAN and identity verification.
+                    Your contact info and 10-digit Nigerian bank account for payouts.
                   </p>
                 </div>
-                <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold uppercase text-stone-700">
-                  {currentUser.kyc_status}
-                </span>
+                {currentUser.nuban_account_number && (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold uppercase text-[#083D2C]">
+                    Bank Saved
+                  </span>
+                )}
               </div>
 
               <form onSubmit={handleSubmitKyc} className="mt-5 space-y-4">
@@ -1490,7 +1496,7 @@ export default function MemberDashboardPage() {
                     <input
                       type="text"
                       required
-                      value={kycFullName}
+                      value={kycFullName || currentUser.full_name}
                       onChange={(e) => setKycFullName(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                     />
@@ -1502,7 +1508,7 @@ export default function MemberDashboardPage() {
                     <input
                       type="tel"
                       required
-                      value={kycPhone}
+                      value={kycPhone || currentUser.phone}
                       onChange={(e) => setKycPhone(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                     />
@@ -1517,7 +1523,7 @@ export default function MemberDashboardPage() {
                     <select
                       value={kycBankCode}
                       onChange={(e) => setKycBankCode(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
                     >
                       {NIGERIAN_BANKS.map((b) => (
                         <option key={b.code} value={b.code}>
@@ -1556,43 +1562,18 @@ export default function MemberDashboardPage() {
                   </div>
                 </div>
 
-                {kycAccountName && (
-                  <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#083D2C]">
-                    Account Name: {kycAccountName}
-                  </p>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700">
-                      ID Type
-                    </label>
-                    <select
-                      value={kycIdType}
-                      onChange={(e) =>
-                        setKycIdType(e.target.value as KycVerification["id_type"])
-                      }
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                    >
-                      <option value="NIN">NIN</option>
-                      <option value="BVN">BVN</option>
-                      <option value="Voters Card">Voter&apos;s Card</option>
-                      <option value="International Passport">Passport</option>
-                      <option value="Drivers License">Driver&apos;s License</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700">
-                      ID Number
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={kycIdNumber}
-                      onChange={(e) => setKycIdNumber(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700">
+                    Bank Account Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={kycAccountName || currentUser.account_name}
+                    onChange={(e) => setKycAccountName(e.target.value)}
+                    placeholder="Full name on your bank account"
+                    className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
                 </div>
 
                 <button
