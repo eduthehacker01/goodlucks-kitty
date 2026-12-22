@@ -97,9 +97,9 @@ export default function AdminPortalPage() {
     imageUrl: string;
   } | null>(null);
 
-  const [offlineUserId, setOfflineUserId] = useState("usr-mem-01");
-  const [offlineSubId, setOfflineSubId] = useState("sub-01");
-  const [offlineUnits, setOfflineUnits] = useState("7");
+  const [offlineUserId, setOfflineUserId] = useState("");
+  const [offlineSubId, setOfflineSubId] = useState("");
+  const [offlineUnits, setOfflineUnits] = useState("1");
   const [offlineNotes, setOfflineNotes] = useState("WhatsApp bank transfer");
 
   // Payout Wallet Credit & Withdrawal copy state
@@ -206,21 +206,30 @@ export default function AdminPortalPage() {
   }
 
   const memberUsers = state.users.filter((u) => u.role === "member");
+  const activeOfflineUserId = offlineUserId || memberUsers[0]?.id || "";
   const selectedUserSubs = state.subscriptions.filter(
-    (s) => s.user_id === offlineUserId
+    (s) => s.user_id === activeOfflineUserId
   );
+  const activeOfflineSubId =
+    selectedUserSubs.some((s) => s.id === offlineSubId)
+      ? offlineSubId
+      : selectedUserSubs[0]?.id || "";
 
   const handleRecordOffline = (e: React.FormEvent) => {
     e.preventDefault();
     const sub =
-      selectedUserSubs.find((s) => s.id === offlineSubId) || selectedUserSubs[0];
-    if (!sub) return;
+      selectedUserSubs.find((s) => s.id === activeOfflineSubId) ||
+      selectedUserSubs[0];
+    if (!sub) {
+      showToast("Selected member has no active savings plan yet.");
+      return;
+    }
     const pkg = KITTY_PACKAGES.find((p) => p.id === sub.package_id);
     if (!pkg) return;
     const units = Math.max(1, Number(offlineUnits) || 1);
     const amountKobo = units * pkg.rateKobo;
     const res = adminLogOfflinePayment({
-      userId: offlineUserId,
+      userId: activeOfflineUserId,
       subscriptionId: sub.id,
       unitsCovered: units,
       amountKobo,
@@ -561,7 +570,7 @@ export default function AdminPortalPage() {
                       Member
                     </label>
                     <select
-                      value={offlineUserId}
+                      value={activeOfflineUserId}
                       onChange={(e) => {
                         setOfflineUserId(e.target.value);
                         const s = state.subscriptions.find(
@@ -584,7 +593,7 @@ export default function AdminPortalPage() {
                       Package
                     </label>
                     <select
-                      value={offlineSubId}
+                      value={activeOfflineSubId}
                       onChange={(e) => setOfflineSubId(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold"
                     >

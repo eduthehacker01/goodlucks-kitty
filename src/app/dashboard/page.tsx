@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -56,6 +56,7 @@ export default function MemberDashboardPage() {
     state,
     currentUser,
     isHydrated,
+    isLiveSupabase,
     packageParticipantCounts,
     logout,
     switchDemoRole,
@@ -108,6 +109,25 @@ export default function MemberDashboardPage() {
   const [editingBank, setEditingBank] = useState(false);
   const [viewingPayoutProof, setViewingPayoutProof] =
     useState<WithdrawalRequest | null>(null);
+
+  // Sync profile & bank form inputs once Supabase currentUser hydrates
+  useEffect(() => {
+    if (!currentUser) return;
+    setKycFullName(currentUser.full_name || "");
+    setKycPhone(currentUser.phone || "");
+    if (currentUser.bank_code) {
+      setKycBankCode(currentUser.bank_code);
+      setBankCodeInput(currentUser.bank_code);
+    }
+    if (currentUser.nuban_account_number) {
+      setKycNuban(currentUser.nuban_account_number);
+      setBankNubanInput(currentUser.nuban_account_number);
+    }
+    if (currentUser.account_name) {
+      setKycAccountName(currentUser.account_name);
+      setBankAcctNameInput(currentUser.account_name);
+    }
+  }, [currentUser]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -224,12 +244,21 @@ export default function MemberDashboardPage() {
             >
               Sign in
             </Link>
-            <button
-              onClick={() => switchDemoRole("member")}
-              className="rounded-lg border border-stone-200 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
-            >
-              Preview Member Account
-            </button>
+            {isLiveSupabase ? (
+              <Link
+                href="/register"
+                className="rounded-lg border border-stone-200 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+              >
+                Create an Account
+              </Link>
+            ) : (
+              <button
+                onClick={() => switchDemoRole("member")}
+                className="rounded-lg border border-stone-200 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+              >
+                Preview Member Account
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -273,6 +302,8 @@ export default function MemberDashboardPage() {
     e.preventDefault();
     const bank = NIGERIAN_BANKS.find((b) => b.code === kycBankCode);
     const res = updateWithdrawalBank({
+      full_name: kycFullName || currentUser.full_name,
+      phone: kycPhone || currentUser.phone,
       bank_name: bank?.name || "Nigerian Bank",
       bank_code: kycBankCode,
       nuban_account_number: kycNuban || currentUser.nuban_account_number || "",
@@ -286,7 +317,7 @@ export default function MemberDashboardPage() {
       showToast(res.error || "Please enter a valid 10-digit NUBAN account number.");
       return;
     }
-    showToast("Bank details saved successfully!");
+    showToast("Profile & bank details saved successfully!");
   };
 
   const navItems: { id: MemberTab; label: string; icon: typeof Home; badge?: string }[] = [
@@ -475,7 +506,7 @@ export default function MemberDashboardPage() {
                 <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
                   <div>
                     <p className="text-xs font-medium text-emerald-200/80">
-                      Total Foodstuff Savings Balance
+                      Total Savings Balance
                     </p>
                     <p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
                       {formatNairaFromKobo(totalSavedKobo)}

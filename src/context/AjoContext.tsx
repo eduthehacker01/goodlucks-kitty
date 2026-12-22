@@ -97,6 +97,8 @@ interface AjoContextValue {
     bank_code: string;
     nuban_account_number: string;
     account_name: string;
+    full_name?: string;
+    phone?: string;
   }) => { ok: boolean; error?: string };
   requestWithdrawal: (params: {
     amountKobo: number;
@@ -411,6 +413,20 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         });
         if (error) return { ok: false, error: error.message };
         if (data.user) {
+          // Block suspended accounts from signing in
+          const { data: prof } = await supabase
+            .from("users")
+            .select("status")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (prof?.status === "suspended") {
+            await supabase.auth.signOut();
+            return {
+              ok: false,
+              error:
+                "This account is suspended. Contact Goodluck's Kitty on 09075752917.",
+            };
+          }
           setCurrentUserId(data.user.id);
           await loadSupabaseData(data.user.id);
           return { ok: true };
@@ -869,6 +885,8 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       bank_code: string;
       nuban_account_number: string;
       account_name: string;
+      full_name?: string;
+      phone?: string;
     }) => {
       if (!currentUser) return { ok: false, error: "Please log in first." };
       const cleanNuban = input.nuban_account_number.replace(/\D/g, "");
@@ -879,20 +897,21 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: "Bank name and account name are required." };
       }
 
+      const patch: Record<string, string> = {
+        bank_name: input.bank_name.trim(),
+        bank_code: input.bank_code.trim(),
+        nuban_account_number: cleanNuban,
+        account_name: input.account_name.trim().toUpperCase(),
+      };
+      if (input.full_name?.trim()) patch.full_name = input.full_name.trim();
+      if (input.phone?.trim()) patch.phone = input.phone.trim();
+
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
           execQuery(
             "users.update(bank)",
-            supabase
-              .from("users")
-              .update({
-                bank_name: input.bank_name.trim(),
-                bank_code: input.bank_code.trim(),
-                nuban_account_number: cleanNuban,
-                account_name: input.account_name.trim().toUpperCase(),
-              })
-              .eq("id", currentUser.id)
+            supabase.from("users").update(patch).eq("id", currentUser.id)
           );
         }
       }
@@ -900,15 +919,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         users: prev.users.map((u) =>
-          u.id === currentUser.id
-            ? {
-                ...u,
-                bank_name: input.bank_name.trim(),
-                bank_code: input.bank_code.trim(),
-                nuban_account_number: cleanNuban,
-                account_name: input.account_name.trim().toUpperCase(),
-              }
-            : u
+          u.id === currentUser.id ? { ...u, ...patch } : u
         ),
       }));
 
