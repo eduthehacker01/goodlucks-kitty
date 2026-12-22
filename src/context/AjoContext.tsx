@@ -119,6 +119,7 @@ interface AjoContextValue {
   toggleCardAutosave: (cardId: string) => void;
 
   confirmKittyPayment: (paymentId: string) => void;
+  rejectKittyPayment: (paymentId: string) => void;
   adminLogOfflinePayment: (params: {
     userId: string;
     subscriptionId: string;
@@ -1296,6 +1297,49 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     [currentUser, isLiveSupabase, state.kittyPayments, state.subscriptions, writeAudit]
   );
 
+  const rejectKittyPayment = useCallback(
+    (paymentId: string) => {
+      if (!currentUser || currentUser.role !== "admin") return;
+      const payment = state.kittyPayments.find((p) => p.id === paymentId);
+      if (!payment || payment.status !== "pending") return;
+
+      const log = writeAudit({
+        actor_id: currentUser.id,
+        actor_name: currentUser.full_name,
+        action: "ADMIN_PAYMENT_REJECTED",
+        entity_type: "kitty_payment",
+        entity_id: paymentId,
+        amount_kobo: payment.amount_kobo,
+        fee_kobo: 0,
+        reference: payment.transaction_ref,
+      });
+
+      if (isLiveSupabase) {
+        const supabase = createClient();
+        if (supabase) {
+          execQuery(
+            "kitty_payments.reject",
+            supabase
+              .from("kitty_payments")
+              .update({ status: "failed", confirmed_by: currentUser.id })
+              .eq("id", paymentId)
+          );
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        kittyPayments: prev.kittyPayments.map((p) =>
+          p.id === paymentId
+            ? { ...p, status: "failed", confirmed_by: currentUser.id }
+            : p
+        ),
+        auditLogs: [log, ...prev.auditLogs],
+      }));
+    },
+    [currentUser, isLiveSupabase, state.kittyPayments, writeAudit]
+  );
+
   const adminLogOfflinePayment = useCallback(
     (params: {
       userId: string;
@@ -1817,6 +1861,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       setDefaultCard,
       toggleCardAutosave,
       confirmKittyPayment,
+      rejectKittyPayment,
       adminLogOfflinePayment,
       reviewKyc,
       toggleUserSuspension,
@@ -1848,6 +1893,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       setDefaultCard,
       toggleCardAutosave,
       confirmKittyPayment,
+      rejectKittyPayment,
       adminLogOfflinePayment,
       reviewKyc,
       toggleUserSuspension,

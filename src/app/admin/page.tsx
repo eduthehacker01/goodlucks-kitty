@@ -73,6 +73,7 @@ export default function AdminPortalPage() {
     logout,
     switchDemoRole,
     confirmKittyPayment,
+    rejectKittyPayment,
     adminLogOfflinePayment,
     reviewKyc,
     toggleUserSuspension,
@@ -796,7 +797,14 @@ export default function AdminPortalPage() {
                             </span>
                           </td>
                           <td className="px-5 py-3.5 text-stone-700">
-                            {pkg?.name} ({p.units_covered} {pkg?.unitLabel}s)
+                            <p className="font-semibold text-stone-900">
+                              {pkg?.name} ({p.units_covered} {pkg?.unitLabel}
+                              {p.units_covered > 1 ? "s" : ""})
+                            </p>
+                            <p className="text-[11px] text-stone-400">
+                              Ref: <span className="font-mono">{p.transaction_ref}</span>
+                              {p.notes ? ` · ${p.notes}` : ""}
+                            </p>
                           </td>
                           <td className="px-5 py-3.5 font-bold text-stone-950 tabular-nums">
                             {formatNairaFromKobo(p.amount_kobo)}
@@ -806,14 +814,20 @@ export default function AdminPortalPage() {
                               className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                 p.status === "success"
                                   ? "bg-emerald-50 text-emerald-700"
+                                  : p.status === "failed"
+                                  ? "bg-red-50 text-red-700"
                                   : "bg-amber-50 text-amber-700"
                               }`}
                             >
-                              {p.status === "success" ? "Confirmed" : "Pending"}
+                              {p.status === "success"
+                                ? "Confirmed"
+                                : p.status === "failed"
+                                ? "Rejected"
+                                : "Pending"}
                             </span>
                           </td>
-                          <td className="px-5 py-3.5 text-right space-x-3 whitespace-nowrap">
-                            {p.receipt_image_url && (
+                          <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
+                            {p.receipt_image_url ? (
                               <button
                                 onClick={() =>
                                   setViewingReceipt({
@@ -826,23 +840,40 @@ export default function AdminPortalPage() {
                                     imageUrl: p.receipt_image_url!,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 font-semibold text-stone-700 hover:text-[#083D2C] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 font-bold text-[#083D2C] hover:bg-emerald-100 cursor-pointer"
                               >
-                                <Eye className="h-3.5 w-3.5" /> Receipt
-                              </button>
-                            )}
-                            {p.status === "pending" ? (
-                              <button
-                                onClick={() => {
-                                  confirmKittyPayment(p.id);
-                                  showToast(`Confirmed for ${m?.full_name}`);
-                                }}
-                                className="font-semibold text-[#083D2C] hover:underline cursor-pointer"
-                              >
-                                Confirm
+                                <Eye className="h-3.5 w-3.5" /> View Receipt
                               </button>
                             ) : (
-                              <span className="text-stone-400">Done</span>
+                              <span className="text-[11px] text-stone-400">
+                                No receipt
+                              </span>
+                            )}
+                            {p.status === "pending" ? (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    confirmKittyPayment(p.id);
+                                    showToast(`Confirmed for ${m?.full_name}`);
+                                  }}
+                                  className="rounded-md bg-[#083D2C] px-2.5 py-1 font-bold text-white hover:bg-[#063022] cursor-pointer"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    rejectKittyPayment(p.id);
+                                    showToast(`Rejected payment from ${m?.full_name}`);
+                                  }}
+                                  className="rounded-md bg-red-50 px-2 py-1 font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-stone-400">
+                                {p.status === "failed" ? "Rejected" : "Done"}
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -1170,7 +1201,20 @@ export default function AdminPortalPage() {
                       const subs = state.subscriptions.filter(
                         (s) => s.user_id === u.id
                       );
+                      const userPayments = state.kittyPayments.filter(
+                        (p) => p.user_id === u.id
+                      );
                       const paid = subs.reduce((s, x) => s + x.total_paid_kobo, 0);
+                      const targetTotal = subs.reduce((s, x) => {
+                        const pk = KITTY_PACKAGES.find((p) => p.id === x.package_id);
+                        return s + (pk ? pk.totalTargetKobo : 0);
+                      }, 0);
+                      const pendingPaid = userPayments
+                        .filter((p) => p.status === "pending")
+                        .reduce((s, x) => s + x.amount_kobo, 0);
+                      const confirmedCount = userPayments.filter(
+                        (p) => p.status === "success"
+                      ).length;
                       const kyc = state.kycVerifications.find(
                         (k) => k.user_id === u.id
                       );
@@ -1237,8 +1281,32 @@ export default function AdminPortalPage() {
                               })
                             )}
                           </td>
-                          <td className="px-5 py-3.5 font-bold text-[#083D2C] tabular-nums">
-                            {formatNairaFromKobo(paid)}
+                          <td className="px-5 py-3.5 tabular-nums">
+                            <p className="font-extrabold text-[#083D2C]">
+                              {formatNairaFromKobo(paid)}
+                            </p>
+                            {targetTotal > 0 && (
+                              <p className="text-[10px] text-stone-400">
+                                of {formatNairaFromKobo(targetTotal)} ({confirmedCount}{" "}
+                                {confirmedCount === 1 ? "payment" : "payments"})
+                              </p>
+                            )}
+                            {pendingPaid > 0 && (
+                              <p className="mt-0.5 text-[10px] font-semibold text-amber-700">
+                                +{formatNairaFromKobo(pendingPaid)} pending
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPaymentSearch(u.full_name);
+                                setPaymentStatusFilter("all");
+                                setActiveTab("payments");
+                              }}
+                              className="mt-1 text-[10px] font-bold text-[#083D2C] hover:underline cursor-pointer"
+                            >
+                              View history →
+                            </button>
                           </td>
                           <td className="px-5 py-3.5 text-xs">
                             <div className="flex items-center gap-1.5">

@@ -128,6 +128,12 @@ export function KittyPaymentModal({
 
   const handleSubmitTransfer = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!receiptPreview) {
+      setUploadError(
+        "You must upload your bank transfer receipt screenshot before submitting."
+      );
+      return;
+    }
     const ref = bankRef.trim() || generateTransactionRef("TRF");
     const receipt = generateTransactionRef("RCP");
     onPaymentComplete({
@@ -137,7 +143,7 @@ export function KittyPaymentModal({
       reference: ref,
       receiptNumber: receipt,
       status: "pending",
-      notes: `Bank transfer from ${senderName.trim() || user.full_name} — awaiting Admin confirmation`,
+      notes: `Sender: ${senderName.trim() || user.full_name}`,
       receiptImageUrl: receiptPreview,
     });
     setBankRef("");
@@ -322,10 +328,11 @@ export function KittyPaymentModal({
             </div>
           </div>
 
-          {/* DROP / UPLOAD PAYMENT RECEIPT SCREENSHOT */}
+          {/* DROP / UPLOAD PAYMENT RECEIPT SCREENSHOT (MANDATORY) */}
           <div>
             <label className="block text-xs font-semibold text-stone-700">
-              Drop / Upload Payment Receipt Screenshot
+              Upload Bank Transfer Receipt Screenshot{" "}
+              <span className="text-red-600">* (Required)</span>
             </label>
             {receiptPreview ? (
               <div className="relative mt-1.5 overflow-hidden rounded-xl border border-stone-200 bg-stone-50 p-2">
@@ -379,10 +386,13 @@ export function KittyPaymentModal({
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-3 text-xs font-bold text-white hover:bg-[#063022] cursor-pointer"
+            disabled={!receiptPreview}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#083D2C] py-3 text-xs font-bold text-white hover:bg-[#063022] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4 text-[#E5C158]" />
-            Submit Transfer &amp; Receipt ({formatNairaFromKobo(totalKobo)})
+            {receiptPreview
+              ? `Submit Transfer & Receipt (${formatNairaFromKobo(totalKobo)})`
+              : "Upload Receipt Screenshot Above to Submit"}
           </button>
 
           <p className="text-center text-[11px] text-stone-500">
