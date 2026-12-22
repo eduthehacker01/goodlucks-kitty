@@ -5,10 +5,31 @@ import {
   isPaystackLiveConfigured,
 } from "@/lib/paystack";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { generateTransactionRef } from "@/lib/format";
 
 export async function POST(request: Request) {
   try {
+    // Enforce authenticated Admin session before allowing any payout disbursement
+    const serverSupabase = await createServerSupabaseClient();
+    if (serverSupabase) {
+      const { data: authData } = await serverSupabase.auth.getUser();
+      if (!authData.user) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const { data: profile } = await serverSupabase
+        .from("users")
+        .select("role, status")
+        .eq("id", authData.user.id)
+        .maybeSingle();
+      if (profile?.role !== "admin" || profile?.status !== "active") {
+        return NextResponse.json(
+          { error: "Forbidden: Admin access required." },
+          { status: 403 }
+        );
+      }
+    }
+
     const {
       payoutId,
       circleId,
