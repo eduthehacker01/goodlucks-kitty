@@ -28,6 +28,24 @@ import type {
 const STORAGE_KEY = "goodlucks_kitty_state_v2";
 const SESSION_KEY = "goodlucks_kitty_user_id_v2";
 
+/**
+ * PostgrestBuilder in @supabase/supabase-js is a lazy Thenable — the HTTP
+ * request is ONLY sent when `.then()` or `await` is called on it.
+ */
+function execQuery(
+  label: string,
+  query: PromiseLike<{ error: { message: string } | null }>,
+  onSuccess?: () => void
+) {
+  query.then(({ error }) => {
+    if (error) {
+      console.error(`[Supabase ${label}]`, error.message);
+    } else if (onSuccess) {
+      onSuccess();
+    }
+  });
+}
+
 interface SubmitKycInput {
   full_name: string;
   phone: string;
@@ -45,6 +63,7 @@ interface AjoContextValue {
   isHydrated: boolean;
   isLiveSupabase: boolean;
   packageParticipantCounts: Record<string, number>;
+  refreshData: () => Promise<void>;
 
   login: (email: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
   signUp: (params: {
@@ -328,6 +347,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     else localStorage.removeItem(SESSION_KEY);
   }, [currentUserId, isHydrated, isLiveSupabase]);
 
+  const refreshData = useCallback(async () => {
+    if (isLiveSupabase && currentUserId) {
+      await loadSupabaseData(currentUserId);
+    }
+  }, [isLiveSupabase, currentUserId, loadSupabaseData]);
+
+  // Auto-sync when user switches back to this tab (so Admin sees new payments immediately)
+  useEffect(() => {
+    if (!isLiveSupabase || !currentUserId) return;
+    const onFocus = () => {
+      void loadSupabaseData(currentUserId);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isLiveSupabase, currentUserId, loadSupabaseData]);
+
   const currentUser = useMemo(
     () => state.users.find((u) => u.id === currentUserId) || null,
     [state.users, currentUserId]
@@ -343,15 +378,18 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("audit_logs").insert({
-            actor_id: log.actor_id,
-            actor_name: log.actor_name,
-            action: log.action,
-            entity_type: log.entity_type,
-            amount_kobo: log.amount_kobo,
-            fee_kobo: log.fee_kobo,
-            reference: log.reference,
-          });
+          execQuery(
+            "audit_logs.insert",
+            supabase.from("audit_logs").insert({
+              actor_id: log.actor_id,
+              actor_name: log.actor_name,
+              action: log.action,
+              entity_type: log.entity_type,
+              amount_kobo: log.amount_kobo,
+              fee_kobo: log.fee_kobo,
+              reference: log.reference,
+            })
+          );
         }
       }
       return log;
@@ -683,21 +721,24 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("kitty_payments").insert({
-            id: newPayment.id,
-            transaction_ref: newPayment.transaction_ref,
-            receipt_number: newPayment.receipt_number,
-            user_id: newPayment.user_id,
-            subscription_id: newPayment.subscription_id,
-            package_id: newPayment.package_id,
-            units_covered: newPayment.units_covered,
-            amount_kobo: newPayment.amount_kobo,
-            payment_method: newPayment.payment_method,
-            status: newPayment.status,
-            paid_at: newPayment.paid_at,
-            notes: newPayment.notes,
-            receipt_image_url: newPayment.receipt_image_url,
-          });
+          execQuery(
+            "kitty_payments.insert",
+            supabase.from("kitty_payments").insert({
+              id: newPayment.id,
+              transaction_ref: newPayment.transaction_ref,
+              receipt_number: newPayment.receipt_number,
+              user_id: newPayment.user_id,
+              subscription_id: newPayment.subscription_id,
+              package_id: newPayment.package_id,
+              units_covered: newPayment.units_covered,
+              amount_kobo: newPayment.amount_kobo,
+              payment_method: newPayment.payment_method,
+              status: newPayment.status,
+              paid_at: newPayment.paid_at,
+              notes: newPayment.notes,
+              receipt_image_url: newPayment.receipt_image_url,
+            })
+          );
           if (paymentStatus === "success") {
             const sub = state.subscriptions.find(
               (s) => s.id === params.subscriptionId
@@ -706,14 +747,17 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
               const nextUnits = sub.units_paid + params.unitsCovered;
               const nextPaid = sub.total_paid_kobo + params.amountKobo;
               const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-              void supabase
-                .from("member_subscriptions")
-                .update({
-                  units_paid: nextUnits,
-                  total_paid_kobo: nextPaid,
-                  status: isDone ? "completed" : sub.status,
-                })
-                .eq("id", sub.id);
+              execQuery(
+                "member_subscriptions.update",
+                supabase
+                  .from("member_subscriptions")
+                  .update({
+                    units_paid: nextUnits,
+                    total_paid_kobo: nextPaid,
+                    status: isDone ? "completed" : sub.status,
+                  })
+                  .eq("id", sub.id)
+              );
             }
           }
         }
@@ -770,31 +814,37 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("kyc_verifications").insert({
-            id: newKyc.id,
-            user_id: currentUser.id,
-            full_name: input.full_name,
-            phone: input.phone,
-            bank_name: input.bank_name,
-            bank_code: input.bank_code,
-            nuban_account_number: input.nuban_account_number,
-            account_name: input.account_name,
-            id_type: input.id_type,
-            id_number: input.id_number,
-            status: "pending",
-          });
-          void supabase
-            .from("users")
-            .update({
+          execQuery(
+            "kyc_verifications.insert",
+            supabase.from("kyc_verifications").insert({
+              id: newKyc.id,
+              user_id: currentUser.id,
               full_name: input.full_name,
               phone: input.phone,
               bank_name: input.bank_name,
               bank_code: input.bank_code,
               nuban_account_number: input.nuban_account_number,
               account_name: input.account_name,
-              kyc_status: "pending",
+              id_type: input.id_type,
+              id_number: input.id_number,
+              status: "pending",
             })
-            .eq("id", currentUser.id);
+          );
+          execQuery(
+            "users.update(kyc)",
+            supabase
+              .from("users")
+              .update({
+                full_name: input.full_name,
+                phone: input.phone,
+                bank_name: input.bank_name,
+                bank_code: input.bank_code,
+                nuban_account_number: input.nuban_account_number,
+                account_name: input.account_name,
+                kyc_status: "pending",
+              })
+              .eq("id", currentUser.id)
+          );
         }
       }
 
@@ -832,15 +882,18 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("users")
-            .update({
-              bank_name: input.bank_name.trim(),
-              bank_code: input.bank_code.trim(),
-              nuban_account_number: cleanNuban,
-              account_name: input.account_name.trim().toUpperCase(),
-            })
-            .eq("id", currentUser.id);
+          execQuery(
+            "users.update(bank)",
+            supabase
+              .from("users")
+              .update({
+                bank_name: input.bank_name.trim(),
+                bank_code: input.bank_code.trim(),
+                nuban_account_number: cleanNuban,
+                account_name: input.account_name.trim().toUpperCase(),
+              })
+              .eq("id", currentUser.id)
+          );
         }
       }
 
@@ -920,22 +973,28 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("withdrawal_requests").insert({
-            id: newReq.id,
-            reference: newReq.reference,
-            user_id: newReq.user_id,
-            amount_kobo: newReq.amount_kobo,
-            bank_name: newReq.bank_name,
-            bank_code: newReq.bank_code,
-            nuban_account_number: newReq.nuban_account_number,
-            account_name: newReq.account_name,
-            status: "pending",
-            notes: newReq.notes,
-          });
-          void supabase
-            .from("users")
-            .update({ payout_wallet_kobo: nextBalance })
-            .eq("id", currentUser.id);
+          execQuery(
+            "withdrawal_requests.insert",
+            supabase.from("withdrawal_requests").insert({
+              id: newReq.id,
+              reference: newReq.reference,
+              user_id: newReq.user_id,
+              amount_kobo: newReq.amount_kobo,
+              bank_name: newReq.bank_name,
+              bank_code: newReq.bank_code,
+              nuban_account_number: newReq.nuban_account_number,
+              account_name: newReq.account_name,
+              status: "pending",
+              notes: newReq.notes,
+            })
+          );
+          execQuery(
+            "users.update(payout_wallet)",
+            supabase
+              .from("users")
+              .update({ payout_wallet_kobo: nextBalance })
+              .eq("id", currentUser.id)
+          );
         }
       }
 
@@ -958,13 +1017,16 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("users")
-            .update({
-              virtual_account_number: accountNumber,
-              virtual_account_bank: bankName,
-            })
-            .eq("id", userId);
+          execQuery(
+            "users.update(virtual_account)",
+            supabase
+              .from("users")
+              .update({
+                virtual_account_number: accountNumber,
+                virtual_account_bank: bankName,
+              })
+              .eq("id", userId)
+          );
         }
       }
       setState((prev) => ({
@@ -1067,7 +1129,12 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (!currentUser) return;
       if (isLiveSupabase) {
         const supabase = createClient();
-        if (supabase) void supabase.from("linked_cards").delete().eq("id", cardId);
+        if (supabase) {
+          execQuery(
+            "linked_cards.delete",
+            supabase.from("linked_cards").delete().eq("id", cardId)
+          );
+        }
       }
       setState((prev) => {
         const remaining = prev.linkedCards.filter((c) => c.id !== cardId);
@@ -1123,10 +1190,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("linked_cards")
-            .update({ autosave_enabled: !target.autosave_enabled })
-            .eq("id", cardId);
+          execQuery(
+            "linked_cards.update(autosave)",
+            supabase
+              .from("linked_cards")
+              .update({ autosave_enabled: !target.autosave_enabled })
+              .eq("id", cardId)
+          );
         }
       }
       setState((prev) => ({
@@ -1161,10 +1231,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("kitty_payments")
-            .update({ status: "success", confirmed_by: currentUser.id })
-            .eq("id", paymentId);
+          execQuery(
+            "kitty_payments.confirm",
+            supabase
+              .from("kitty_payments")
+              .update({ status: "success", confirmed_by: currentUser.id })
+              .eq("id", paymentId)
+          );
           const sub = state.subscriptions.find(
             (s) => s.id === payment.subscription_id
           );
@@ -1172,14 +1245,17 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
             const nextUnits = sub.units_paid + payment.units_covered;
             const nextPaid = sub.total_paid_kobo + payment.amount_kobo;
             const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-            void supabase
-              .from("member_subscriptions")
-              .update({
-                units_paid: nextUnits,
-                total_paid_kobo: nextPaid,
-                status: isDone ? "completed" : sub.status,
-              })
-              .eq("id", sub.id);
+            execQuery(
+              "member_subscriptions.credit",
+              supabase
+                .from("member_subscriptions")
+                .update({
+                  units_paid: nextUnits,
+                  total_paid_kobo: nextPaid,
+                  status: isDone ? "completed" : sub.status,
+                })
+                .eq("id", sub.id)
+            );
           }
         }
       }
@@ -1259,32 +1335,38 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("kitty_payments").insert({
-            id: newPayment.id,
-            transaction_ref: newPayment.transaction_ref,
-            receipt_number: newPayment.receipt_number,
-            user_id: newPayment.user_id,
-            subscription_id: newPayment.subscription_id,
-            package_id: newPayment.package_id,
-            units_covered: newPayment.units_covered,
-            amount_kobo: newPayment.amount_kobo,
-            payment_method: "manual_transfer",
-            status: "success",
-            paid_at: newPayment.paid_at,
-            confirmed_by: currentUser.id,
-            notes: newPayment.notes,
-          });
+          execQuery(
+            "kitty_payments.adminInsert",
+            supabase.from("kitty_payments").insert({
+              id: newPayment.id,
+              transaction_ref: newPayment.transaction_ref,
+              receipt_number: newPayment.receipt_number,
+              user_id: newPayment.user_id,
+              subscription_id: newPayment.subscription_id,
+              package_id: newPayment.package_id,
+              units_covered: newPayment.units_covered,
+              amount_kobo: newPayment.amount_kobo,
+              payment_method: "manual_transfer",
+              status: "success",
+              paid_at: newPayment.paid_at,
+              confirmed_by: currentUser.id,
+              notes: newPayment.notes,
+            })
+          );
           const nextUnits = sub.units_paid + params.unitsCovered;
           const nextPaid = sub.total_paid_kobo + params.amountKobo;
           const isDone = pkg ? nextPaid >= pkg.totalTargetKobo : false;
-          void supabase
-            .from("member_subscriptions")
-            .update({
-              units_paid: nextUnits,
-              total_paid_kobo: nextPaid,
-              status: isDone ? "completed" : sub.status,
-            })
-            .eq("id", sub.id);
+          execQuery(
+            "member_subscriptions.adminCredit",
+            supabase
+              .from("member_subscriptions")
+              .update({
+                units_paid: nextUnits,
+                total_paid_kobo: nextPaid,
+                status: isDone ? "completed" : sub.status,
+              })
+              .eq("id", sub.id)
+          );
         }
       }
 
@@ -1332,20 +1414,26 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("kyc_verifications")
-            .update({
-              status: decision,
-              rejection_reason:
-                decision === "rejected" ? reason || "Document mismatch" : null,
-              reviewed_by: currentUser.id,
-              reviewed_at: now,
-            })
-            .eq("id", kycId);
-          void supabase
-            .from("users")
-            .update({ kyc_status: decision })
-            .eq("id", target.user_id);
+          execQuery(
+            "kyc_verifications.review",
+            supabase
+              .from("kyc_verifications")
+              .update({
+                status: decision,
+                rejection_reason:
+                  decision === "rejected" ? reason || "Document mismatch" : null,
+                reviewed_by: currentUser.id,
+                reviewed_at: now,
+              })
+              .eq("id", kycId)
+          );
+          execQuery(
+            "users.reviewKyc",
+            supabase
+              .from("users")
+              .update({ kyc_status: decision })
+              .eq("id", target.user_id)
+          );
         }
       }
 
@@ -1393,10 +1481,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("users")
-            .update({ status: nextStatus })
-            .eq("id", userId);
+          execQuery(
+            "users.toggleSuspension",
+            supabase
+              .from("users")
+              .update({ status: nextStatus })
+              .eq("id", userId)
+          );
         }
       }
 
@@ -1430,10 +1521,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("member_subscriptions")
-            .update({ slot_number: slotNumber })
-            .eq("id", subscriptionId);
+          execQuery(
+            "member_subscriptions.assignSlot",
+            supabase
+              .from("member_subscriptions")
+              .update({ slot_number: slotNumber })
+              .eq("id", subscriptionId)
+          );
         }
       }
       setState((prev) => ({
@@ -1485,14 +1579,20 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("users")
-            .update({ referral_status: "approved" })
-            .eq("id", referredUser.id);
-          void supabase
-            .from("users")
-            .update({ referrals_count: nextCount })
-            .eq("id", referrer.id);
+          execQuery(
+            "users.approveReferral(referred)",
+            supabase
+              .from("users")
+              .update({ referral_status: "approved" })
+              .eq("id", referredUser.id)
+          );
+          execQuery(
+            "users.approveReferral(referrer)",
+            supabase
+              .from("users")
+              .update({ referrals_count: nextCount })
+              .eq("id", referrer.id)
+          );
         }
       }
 
@@ -1553,18 +1653,24 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase.from("payout_credits").insert({
-            id: credit.id,
-            reference: credit.reference,
-            user_id: credit.user_id,
-            amount_kobo: credit.amount_kobo,
-            reason: credit.reason,
-            credited_by: currentUser.id,
-          });
-          void supabase
-            .from("users")
-            .update({ payout_wallet_kobo: nextBalance })
-            .eq("id", params.userId);
+          execQuery(
+            "payout_credits.insert",
+            supabase.from("payout_credits").insert({
+              id: credit.id,
+              reference: credit.reference,
+              user_id: credit.user_id,
+              amount_kobo: credit.amount_kobo,
+              reason: credit.reason,
+              credited_by: currentUser.id,
+            })
+          );
+          execQuery(
+            "users.creditPayoutWallet",
+            supabase
+              .from("users")
+              .update({ payout_wallet_kobo: nextBalance })
+              .eq("id", params.userId)
+          );
         }
       }
 
@@ -1617,21 +1723,27 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       if (isLiveSupabase) {
         const supabase = createClient();
         if (supabase) {
-          void supabase
-            .from("withdrawal_requests")
-            .update({
-              status: decision,
-              admin_note: adminNote || null,
-              payout_proof_url: decision === "paid" ? payoutProofUrl || null : null,
-              processed_by: currentUser.id,
-              processed_at: now,
-            })
-            .eq("id", requestId);
+          execQuery(
+            "withdrawal_requests.process",
+            supabase
+              .from("withdrawal_requests")
+              .update({
+                status: decision,
+                admin_note: adminNote || null,
+                payout_proof_url: decision === "paid" ? payoutProofUrl || null : null,
+                processed_by: currentUser.id,
+                processed_at: now,
+              })
+              .eq("id", requestId)
+          );
           if (refundedBalance !== null) {
-            void supabase
-              .from("users")
-              .update({ payout_wallet_kobo: refundedBalance })
-              .eq("id", req.user_id);
+            execQuery(
+              "users.refundWithdrawal",
+              supabase
+                .from("users")
+                .update({ payout_wallet_kobo: refundedBalance })
+                .eq("id", req.user_id)
+            );
           }
         }
       }
@@ -1678,6 +1790,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       isHydrated,
       isLiveSupabase,
       packageParticipantCounts,
+      refreshData,
       login,
       signUp,
       logout,
@@ -1708,6 +1821,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       isHydrated,
       isLiveSupabase,
       packageParticipantCounts,
+      refreshData,
       login,
       signUp,
       logout,

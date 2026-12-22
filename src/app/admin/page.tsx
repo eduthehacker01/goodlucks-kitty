@@ -19,6 +19,7 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  RefreshCw,
   Search,
   Send,
   ShieldCheck,
@@ -68,6 +69,7 @@ export default function AdminPortalPage() {
     currentUser,
     isHydrated,
     packageParticipantCounts,
+    refreshData,
     logout,
     switchDemoRole,
     confirmKittyPayment,
@@ -472,12 +474,23 @@ export default function AdminPortalPage() {
                     Real-time summary of all money paid by Goodluck&apos;s Kitty savers.
                   </p>
                 </div>
-                <button
-                  onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" /> Export CSV
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={async () => {
+                      await refreshData();
+                      showToast("Synced latest payments & members from database");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                  </button>
+                  <button
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export CSV
+                  </button>
+                </div>
               </div>
 
               {/* Clean Metric Strip */}
