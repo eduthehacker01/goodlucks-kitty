@@ -7,6 +7,7 @@ import {
   ArrowDownToLine,
   ArrowUpRight,
   Building2,
+  Calendar,
   Check,
   CheckCircle2,
   Copy,
@@ -499,6 +500,21 @@ export default function MemberDashboardPage() {
                     <Plus className="h-4 w-4" /> Make a deposit
                   </button>
                 )}
+              </div>
+
+              {/* JANUARY 1ST SAVINGS KICK-OFF NOTICE */}
+              <div className="flex items-start gap-3 rounded-xl border border-[#B48A2C]/35 bg-amber-50/75 px-4 py-3 text-xs text-stone-800">
+                <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#083D2C]" />
+                <div>
+                  <p className="font-bold text-[#083D2C]">
+                    Official Savings Kick-Off: January 1st, 2027
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-stone-600">
+                    Your account and savings slot are secured! Official savings contributions start on{" "}
+                    <strong className="text-stone-900">January 1st, 2027</strong>. Tap{" "}
+                    <strong>Phone Calendar</strong> or <strong>Google Calendar</strong> below to set your reminder for Day 1.
+                  </p>
+                </div>
               </div>
 
               {/* HERO WALLET CARD (Single focused fintech card, not 4 cluttered boxes) */}

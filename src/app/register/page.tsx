@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, ExternalLink, MessageCircle } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, ExternalLink, MessageCircle } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import {
   GOODLUCK_CONTACT,
@@ -119,6 +119,15 @@ export default function RegisterPage() {
           <p className="mt-1 text-xs text-stone-500">
             Pick Cash Thrift (Daily, Weekly, or Monthly) or Foodstuff / Provision savings.
           </p>
+
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#B48A2C]/35 bg-amber-50/80 px-3.5 py-2.5 text-xs text-stone-800">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#083D2C]" />
+            <p>
+              <strong className="text-[#083D2C]">Savings Kick-Off Notice:</strong>{" "}
+              Registration is open now. Official savings contributions begin on{" "}
+              <strong>January 1st, 2027</strong> — register now to secure your package &amp; slot!
+            </p>
+          </div>
 
           {error && (
             <div className="mt-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">

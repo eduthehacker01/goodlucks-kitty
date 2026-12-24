@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
+  Calendar,
   Check,
   ChevronDown,
   MapPin,
@@ -22,7 +23,7 @@ import {
 const FAQS = [
   {
     q: "How does Goodluck's Kitty work?",
-    a: "Choose any of our savings schemes — 2027 Annual Daily (350 Days), Weekly Foodstuff (52 Weeks), 6-Month Foodstuffs (Jan 1 – June 30), End-of-Year Provision (Dec 2026 – Nov 2027), or Goody's Savings Cash Thrift — create your account, and pay via Bank Transfer, Linked Card, or USSD while tracking every Naira live.",
+    a: "Choose any of our savings schemes — 2027 Annual Daily (350 Days), Weekly Foodstuff (52 Weeks), 6-Month Foodstuffs (Jan 1 – June 30), End-of-Year Provision (Dec 2026 – Nov 2027), or Goody's Savings Cash Thrift — create your account, transfer directly to our official bank account, upload your receipt, and track every Naira live.",
   },
   {
     q: "I am outside Umuahia. Can I still save with you?",
@@ -30,7 +31,7 @@ const FAQS = [
   },
   {
     q: "Can I pay for several days or weeks at once?",
-    a: "Yes. From your dashboard you can pay for 1 day/week or pay ahead at once via Paystack Card, Linked Debit Card, Bank Transfer, or USSD, with an instant digital receipt.",
+    a: "Yes. From your dashboard you can pay for 1 day/week or pay ahead for multiple days, weeks, or months at once via direct bank transfer, upload your receipt, and receive an instant digital receipt once confirmed.",
   },
   {
     q: "How do I qualify for the Extra 5kg or 10kg Bag of Rice?",
@@ -60,6 +61,27 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAF8] text-stone-900">
       <Navbar />
+
+      {/* JANUARY 1ST SAVINGS KICK-OFF ANNOUNCEMENT BANNER */}
+      <div className="bg-[#083D2C] px-4 py-2.5 text-center text-xs text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <Calendar className="h-3.5 w-3.5 text-[#E5C158] shrink-0" />
+          <span>
+            <strong className="text-[#E5C158]">Registration is Open Now!</strong>{" "}
+            Official savings contributions kick off{" "}
+            <strong className="underline decoration-[#E5C158] underline-offset-2">
+              January 1st, 2027
+            </strong>{" "}
+            — register today to secure your slot.
+          </span>
+          <Link
+            href="/register"
+            className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#E5C158] px-2.5 py-0.5 text-[11px] font-bold text-stone-950 hover:bg-[#d8b447] transition"
+          >
+            Register now <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+      </div>
 
       {/* EDITORIAL HERO */}
       <section className="border-b border-stone-200/80 bg-white">
