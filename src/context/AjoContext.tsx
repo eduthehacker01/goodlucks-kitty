@@ -175,16 +175,13 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
     const supabase = createClient();
     if (!supabase) return;
 
-    // Fetch live aggregate Cash Thrift participant counts
-    try {
-      const countRes = await fetch("/api/thrift-counts");
-      if (countRes.ok) {
-        const json = await countRes.json();
+    // Fetch live aggregate Cash Thrift participant counts in background (non-blocking!)
+    void fetch("/api/thrift-counts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
         if (json?.counts) setLivePackageCounts(json.counts);
-      }
-    } catch {
-      // ignore
-    }
+      })
+      .catch(() => {});
 
     const { data: profile } = await supabase
       .from("users")
@@ -204,8 +201,6 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         usersRes,
         subsRes,
         payRes,
-        cardsRes,
-        kycRes,
         logsRes,
         creditsRes,
         withdrawalsRes,
@@ -213,9 +208,7 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         supabase.from("users").select("*").order("created_at", { ascending: false }),
         supabase.from("member_subscriptions").select("*").order("created_at", { ascending: false }),
         supabase.from("kitty_payments").select("*").order("paid_at", { ascending: false }),
-        supabase.from("linked_cards").select("*").order("created_at", { ascending: false }),
-        supabase.from("kyc_verifications").select("*").order("created_at", { ascending: false }),
-        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
+        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(100),
         supabase.from("payout_credits").select("*").order("created_at", { ascending: false }),
         supabase.from("withdrawal_requests").select("*").order("created_at", { ascending: false }),
       ]);
@@ -225,54 +218,39 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         users: (usersRes.data as UserProfile[]) || [userRow],
         subscriptions: (subsRes.data as MemberSubscription[]) || [],
         kittyPayments: (payRes.data as KittyPayment[]) || [],
-        linkedCards: (cardsRes.data as LinkedCard[]) || [],
-        kycVerifications: (kycRes.data as KycVerification[]) || [],
         payoutCredits: (creditsRes.data as PayoutCredit[]) || [],
         withdrawalRequests: (withdrawalsRes.data as WithdrawalRequest[]) || [],
         auditLogs: (logsRes.data as AuditLog[]) || [],
       });
     } else {
-      const [subsRes, payRes, cardsRes, kycRes, creditsRes, withdrawalsRes] =
-        await Promise.all([
-          supabase
-            .from("member_subscriptions")
-            .select("*")
-            .eq("user_id", uid)
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("kitty_payments")
-            .select("*")
-            .eq("user_id", uid)
-            .order("paid_at", { ascending: false }),
-          supabase
-            .from("linked_cards")
-            .select("*")
-            .eq("user_id", uid)
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("kyc_verifications")
-            .select("*")
-            .eq("user_id", uid)
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("payout_credits")
-            .select("*")
-            .eq("user_id", uid)
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("withdrawal_requests")
-            .select("*")
-            .eq("user_id", uid)
-            .order("created_at", { ascending: false }),
-        ]);
+      const [subsRes, payRes, creditsRes, withdrawalsRes] = await Promise.all([
+        supabase
+          .from("member_subscriptions")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("kitty_payments")
+          .select("*")
+          .eq("user_id", uid)
+          .order("paid_at", { ascending: false }),
+        supabase
+          .from("payout_credits")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("withdrawal_requests")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+      ]);
 
       setState({
         ...EMPTY_STATE,
         users: [userRow],
         subscriptions: (subsRes.data as MemberSubscription[]) || [],
         kittyPayments: (payRes.data as KittyPayment[]) || [],
-        linkedCards: (cardsRes.data as LinkedCard[]) || [],
-        kycVerifications: (kycRes.data as KycVerification[]) || [],
         payoutCredits: (creditsRes.data as PayoutCredit[]) || [],
         withdrawalRequests: (withdrawalsRes.data as WithdrawalRequest[]) || [],
       });
@@ -289,22 +267,30 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
       }
 
       const init = async () => {
-        const { data } = await supabase.auth.getUser();
-        if (data.user) {
-          setCurrentUserId(data.user.id);
-          await loadSupabaseData(data.user.id);
+        try {
+          // Use local cached session first for instant load on mobile networks
+          const { data } = await supabase.auth.getSession();
+          const sessionUser = data.session?.user;
+          if (sessionUser) {
+            setCurrentUserId(sessionUser.id);
+            await loadSupabaseData(sessionUser.id);
+          }
+        } finally {
+          setIsHydrated(true);
         }
-        setIsHydrated(true);
       };
       void init();
 
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
+      } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "INITIAL_SESSION") return;
         if (session?.user) {
           setCurrentUserId(session.user.id);
-          void loadSupabaseData(session.user.id);
-        } else {
+          if (event === "SIGNED_IN") {
+            void loadSupabaseData(session.user.id);
+          }
+        } else if (event === "SIGNED_OUT") {
           setCurrentUserId(null);
           setState(EMPTY_STATE);
         }
