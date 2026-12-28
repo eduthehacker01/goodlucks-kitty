@@ -1224,8 +1224,12 @@ export default function AdminPortalPage() {
                             <p className="font-semibold text-stone-900">
                               {u.full_name}
                             </p>
+                            <p className="text-[11px] font-medium text-stone-600">
+                              {u.phone || "No phone"}
+                            </p>
                             <p className="text-[11px] text-stone-400">
-                              {u.phone} · {u.location}
+                              {u.email}
+                              {u.location ? ` · ${u.location}` : ""}
                             </p>
                           </td>
                           <td className="px-5 py-3.5 space-y-1.5">
