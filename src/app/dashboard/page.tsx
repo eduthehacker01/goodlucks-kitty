@@ -754,7 +754,7 @@ export default function MemberDashboardPage() {
                     const origin =
                       typeof window !== "undefined"
                         ? window.location.origin
-                        : "https://goodlucks-kitty.goodluckskitty.workers.dev";
+                        : "https://goodlucks-kitty.vercel.app";
                     const refLink = `${origin}/register?ref=${encodeURIComponent(myRefCode)}`;
                     const waShareUrl = `https://wa.me/?text=${encodeURIComponent(
                       `Save small-small for 2027 Foodstuffs, Provisions, or Cash Thrift with Goodluck's Kitty! Use my referral link to sign up: ${refLink}`
