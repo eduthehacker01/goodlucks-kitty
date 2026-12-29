@@ -155,7 +155,7 @@ export function buildIcsContent(pkg: KittyPackage, memberName: string): string {
     `Hello ${memberName}, it's time for your ${pkg.name} contribution (${scheduleLabel}).`,
     `Amount: ${amountText}`,
     `Official Bank Account: ${accountLines}`,
-    `Upload your transfer receipt at: https://goodlucks-kitty.vercel.app/dashboard`,
+    `Upload your transfer receipt at: https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard`,
   ].join("\n");
 
   const dtStart = formatIcsLocalDateTime(dueDate, 9, 0);
@@ -178,7 +178,7 @@ export function buildIcsContent(pkg: KittyPackage, memberName: string): string {
     `RRULE:${getRruleForPackage(pkg)}`,
     `SUMMARY:${escapeIcsText(summary)}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
-    "LOCATION:Goodluck's Kitty (https://goodlucks-kitty.vercel.app/dashboard)",
+    "LOCATION:Goodluck's Kitty (https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard)",
     "BEGIN:VALARM",
     "TRIGGER:-PT15M",
     "ACTION:DISPLAY",
@@ -226,7 +226,7 @@ export function buildGoogleCalendarUrl(
     `Hello ${memberName}, it's time for your Goodluck's Kitty ${pkg.name} contribution (${scheduleLabel}).`,
     `Amount to Pay: ${amountText}`,
     `Official Bank Account: ${accountLines}`,
-    `Upload your transfer receipt here: https://goodlucks-kitty.vercel.app/dashboard`,
+    `Upload your transfer receipt here: https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard`,
   ].join("\n\n");
 
   const params = new URLSearchParams({
@@ -235,7 +235,7 @@ export function buildGoogleCalendarUrl(
     dates: `${start}/${end}`,
     recur: `RRULE:${getRruleForPackage(pkg)}`,
     details,
-    location: "https://goodlucks-kitty.vercel.app/dashboard",
+    location: "https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard",
   });
 
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -282,7 +282,7 @@ export function buildAdminWhatsAppReminderUrl(
       `• Account Name: *${primaryAcct.accountName}*`,
       ``,
       `After transferring, please drop your receipt screenshot on your dashboard so we can credit your balance immediately:`,
-      `https://goodlucks-kitty.vercel.app/dashboard`,
+      `https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard`,
       ``,
       `Thank you for saving with Goodluck's Kitty!`,
     ].join("\n");
@@ -291,7 +291,7 @@ export function buildAdminWhatsAppReminderUrl(
       `Hello ${firstName}, friendly reminder from Goodluck's Kitty!`,
       ``,
       `Log in to your dashboard to check your savings plan and make your contribution:`,
-      `https://goodlucks-kitty.vercel.app/dashboard`,
+      `https://goodlucks-kitty.goodluckskitty.workers.dev/dashboard`,
     ].join("\n");
   }
 
