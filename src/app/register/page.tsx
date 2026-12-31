@@ -7,6 +7,7 @@ import { ArrowRight, Calendar, CheckCircle2, ExternalLink, MessageCircle } from 
 import { useAjo } from "@/context/AjoContext";
 import {
   GOODLUCK_CONTACT,
+  isFoodstuffPackage,
   KITTY_PACKAGES,
   type PackageCategory,
 } from "@/lib/packages";
@@ -51,6 +52,10 @@ export default function RegisterPage() {
       const ref = params.get("ref");
       if (ref) {
         setReferralCode(ref.trim().toUpperCase());
+        if (!found) {
+          setSelectedCategory("daily_annual");
+          setSelectedPackageId("pkg-daily-standard");
+        }
       }
     }
   }, []);
@@ -89,7 +94,10 @@ export default function RegisterPage() {
       location,
       password,
       initialPackageId: activePkg?.id || selectedPackageId,
-      referredByCode: referralCode.trim() || undefined,
+      referredByCode:
+        isFoodstuffPackage(selectedCategory) && referralCode.trim()
+          ? referralCode.trim()
+          : undefined,
     });
     setLoading(false);
 
@@ -247,21 +255,26 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-stone-700">
-                Referral Code <span className="font-normal text-stone-400">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                value={referralCode}
-                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                placeholder="e.g. GLK-CHI42 (if someone invited you)"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 font-mono text-sm uppercase focus:border-[#083D2C] focus:outline-none"
-              />
-              <p className="mt-1 text-[11px] text-stone-400">
-                Referral counts toward your friend&apos;s Rice Bonus once you stay consistent on your plan.
-              </p>
-            </div>
+            {isFoodstuffPackage(selectedCategory) && (
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Referral Code{" "}
+                  <span className="font-normal text-stone-400">
+                    (Optional · Foodstuff Plans Only)
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. GLK-CHI42 (if a Foodstuff saver invited you)"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 font-mono text-sm uppercase focus:border-[#083D2C] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-stone-400">
+                  Foodstuff Rice Bonus: counts once you stay consistent on your Foodstuff plan.
+                </p>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">

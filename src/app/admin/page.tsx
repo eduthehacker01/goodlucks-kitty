@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useAjo } from "@/context/AjoContext";
 import { formatDateTime, formatNairaFromKobo } from "@/lib/format";
-import { formatSlotLabel, KITTY_PACKAGES } from "@/lib/packages";
+import { formatSlotLabel, isFoodstuffPackage, KITTY_PACKAGES } from "@/lib/packages";
 import { buildAdminWhatsAppReminderUrl } from "@/lib/reminders";
 import { createClient } from "@/lib/supabase/client";
 import type { WithdrawalRequest } from "@/types/database";
@@ -1201,6 +1201,11 @@ export default function AdminPortalPage() {
                       const subs = state.subscriptions.filter(
                         (s) => s.user_id === u.id
                       );
+                      const hasFoodstuffPlan = subs.some((s) =>
+                        isFoodstuffPackage(
+                          KITTY_PACKAGES.find((p) => p.id === s.package_id)?.category
+                        )
+                      );
                       const userPayments = state.kittyPayments.filter(
                         (p) => p.user_id === u.id
                       );
@@ -1317,11 +1322,11 @@ export default function AdminPortalPage() {
                               <span className="font-bold text-stone-800">
                                 {u.referrals_count || 0}
                               </span>
-                              {(u.referrals_count || 0) >= 10 ? (
+                              {hasFoodstuffPlan && (u.referrals_count || 0) >= 10 ? (
                                 <span className="rounded bg-[#E5C158]/30 px-1.5 py-0.5 text-[10px] font-bold text-stone-900">
                                   10kg Rice
                                 </span>
-                              ) : (u.referrals_count || 0) >= 5 ? (
+                              ) : hasFoodstuffPlan && (u.referrals_count || 0) >= 5 ? (
                                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#083D2C]">
                                   5kg Rice
                                 </span>

@@ -762,17 +762,26 @@ export const GOODYS_CASH_PLANS: {
   },
 ];
 
+export function isFoodstuffPackage(category?: PackageCategory): boolean {
+  return (
+    category === "daily_annual" ||
+    category === "weekly_52" ||
+    category === "six_month" ||
+    category === "provision"
+  );
+}
+
 export const REWARD_TIERS = [
   {
     referralsRequired: 5,
     reward: "Extra 5kg Bag of Rice",
     description:
-      "Refer 5 active savers to Goodluck's Kitty and earn an extra 5kg bag of rice.",
+      "Exclusively for Foodstuff savers: refer 5 consistent Foodstuff savers and earn an extra 5kg bag of rice.",
   },
   {
     referralsRequired: 10,
     reward: "Extra 10kg Bag of Rice",
     description:
-      "Refer 10 active savers and get an extra 10kg bag of rice — because loyalty deserves a reward!",
+      "Exclusively for Foodstuff savers: refer 10 consistent Foodstuff savers and earn an extra 10kg bag of rice — because loyalty deserves a reward!",
   },
 ];

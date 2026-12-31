@@ -35,7 +35,7 @@ const FAQS = [
   },
   {
     q: "How do I qualify for the Extra 5kg or 10kg Bag of Rice?",
-    a: "Share your personal referral code from your dashboard. Refer 5 persons and get an extra 5kg bag of rice; refer 10 persons and get an extra 10kg bag of rice!",
+    a: "This reward is exclusively for Foodstuff savers (not Cash Thrift). Share your personal referral link from your dashboard — once 5 referred friends join a Foodstuff plan and stay consistent, you earn an extra 5kg bag of rice; 10 consistent Foodstuff referrals earn an extra 10kg bag of rice!",
   },
 ];
 
@@ -485,14 +485,15 @@ export default function HomePage() {
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C158]">
-                Reward Plan · Because loyalty deserves a reward
+                Foodstuff Reward Plan · Foodstuff Savers Only
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight">
-                Earn extra bags of rice when friends save with you
+                Earn extra bags of rice when friends save for Foodstuffs
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-emerald-100/80">
-                Your account comes with a personal referral code. Track your
-                referrals directly from your Member Dashboard.
+                Exclusively for Foodstuff contribution members (not Cash Thrift).
+                Share your referral link from your Member Dashboard — referrals
+                count once your friend joins a Foodstuff plan and stays consistent.
               </p>
             </div>
 
