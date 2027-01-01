@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   Home,
   ImagePlus,
@@ -124,6 +125,7 @@ export default function AdminPortalPage() {
   // Admin Change Password state
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const [confirmAdminPassword, setConfirmAdminPassword] = useState("");
+  const [showAdminPasswords, setShowAdminPasswords] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<{
     type: "success" | "error";
@@ -1504,29 +1506,57 @@ export default function AdminPortalPage() {
                     <label className="block text-xs font-semibold text-stone-700">
                       New Admin Password
                     </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={newAdminPassword}
-                      onChange={(e) => setNewAdminPassword(e.target.value)}
-                      placeholder="At least 8 characters (letters, numbers & symbol)"
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
-                    />
+                    <div className="relative mt-1">
+                      <input
+                        type={showAdminPasswords ? "text" : "password"}
+                        required
+                        minLength={8}
+                        value={newAdminPassword}
+                        onChange={(e) => setNewAdminPassword(e.target.value)}
+                        placeholder="At least 8 characters (letters, numbers & symbol)"
+                        className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 pr-10 text-sm focus:border-[#083D2C] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPasswords((v) => !v)}
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-stone-400 hover:text-stone-700 cursor-pointer"
+                        aria-label={showAdminPasswords ? "Hide password" : "Show password"}
+                      >
+                        {showAdminPasswords ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-stone-700">
                       Confirm New Password
                     </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={confirmAdminPassword}
-                      onChange={(e) => setConfirmAdminPassword(e.target.value)}
-                      placeholder="Re-enter your new password"
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#083D2C] focus:outline-none"
-                    />
+                    <div className="relative mt-1">
+                      <input
+                        type={showAdminPasswords ? "text" : "password"}
+                        required
+                        minLength={8}
+                        value={confirmAdminPassword}
+                        onChange={(e) => setConfirmAdminPassword(e.target.value)}
+                        placeholder="Re-enter your new password"
+                        className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 pr-10 text-sm focus:border-[#083D2C] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPasswords((v) => !v)}
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-stone-400 hover:text-stone-700 cursor-pointer"
+                        aria-label={showAdminPasswords ? "Hide password" : "Show password"}
+                      >
+                        {showAdminPasswords ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <button
                     type="submit"
