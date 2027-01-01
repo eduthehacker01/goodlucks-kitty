@@ -207,10 +207,10 @@ export default function AdminPortalPage() {
   }
 
   const memberUsers = state.users.filter((u) => u.role === "member");
-  const activeOfflineUserId = offlineUserId || memberUsers[0]?.id || "";
-  const selectedUserSubs = state.subscriptions.filter(
-    (s) => s.user_id === activeOfflineUserId
-  );
+  const activeOfflineUserId = offlineUserId;
+  const selectedUserSubs = activeOfflineUserId
+    ? state.subscriptions.filter((s) => s.user_id === activeOfflineUserId)
+    : [];
   const activeOfflineSubId =
     selectedUserSubs.some((s) => s.id === offlineSubId)
       ? offlineSubId
@@ -218,6 +218,10 @@ export default function AdminPortalPage() {
 
   const handleRecordOffline = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeOfflineUserId) {
+      showToast("Please select a member first.");
+      return;
+    }
     const sub =
       selectedUserSubs.find((s) => s.id === activeOfflineSubId) ||
       selectedUserSubs[0];
@@ -225,10 +229,15 @@ export default function AdminPortalPage() {
       showToast("Selected member has no active savings plan yet.");
       return;
     }
+    const member = memberUsers.find((u) => u.id === activeOfflineUserId);
     const pkg = KITTY_PACKAGES.find((p) => p.id === sub.package_id);
     if (!pkg) return;
     const units = Math.max(1, Number(offlineUnits) || 1);
     const amountKobo = units * pkg.rateKobo;
+    const confirmed = window.confirm(
+      `Confirm Offline Payment:\n\nCredit ${formatNairaFromKobo(amountKobo)} (${units} ${pkg.unitLabel}${units > 1 ? "s" : ""} of ${pkg.name}) to ${member?.full_name || "this member"}?\n\nOnly click OK if you have verified the real alert in your bank app or received cash.`
+    );
+    if (!confirmed) return;
     const res = adminLogOfflinePayment({
       userId: activeOfflineUserId,
       subscriptionId: sub.id,
@@ -237,6 +246,8 @@ export default function AdminPortalPage() {
       notes: offlineNotes,
     });
     if (res.ok) {
+      setOfflineUserId("");
+      setOfflineSubId("");
       showToast(`Credited ${formatNairaFromKobo(amountKobo)} to member account`);
     }
   };
@@ -571,6 +582,7 @@ export default function AdminPortalPage() {
                       Member
                     </label>
                     <select
+                      required
                       value={activeOfflineUserId}
                       onChange={(e) => {
                         setOfflineUserId(e.target.value);
@@ -579,8 +591,9 @@ export default function AdminPortalPage() {
                         );
                         setOfflineSubId(s?.id || "");
                       }}
-                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold"
+                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold"
                     >
+                      <option value="">— Select a Member —</option>
                       {memberUsers.map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.full_name} ({u.phone})
