@@ -97,6 +97,14 @@ export default function AdminPortalPage() {
     status: string;
     imageUrl: string;
   } | null>(null);
+  const [cancellingPayment, setCancellingPayment] = useState<{
+    paymentId: string;
+    memberName: string;
+    amountKobo: number;
+    packageName: string;
+    status: string;
+  } | null>(null);
+  const [cancelReviewText, setCancelReviewText] = useState("");
 
   const [offlineUserId, setOfflineUserId] = useState("");
   const [offlineSubId, setOfflineSubId] = useState("");
@@ -835,7 +843,7 @@ export default function AdminPortalPage() {
                               {p.status === "success"
                                 ? "Confirmed"
                                 : p.status === "failed"
-                                ? "Rejected"
+                                ? "Cancelled"
                                 : "Pending"}
                             </span>
                           </td>
@@ -875,18 +883,38 @@ export default function AdminPortalPage() {
                                 </button>
                                 <button
                                   onClick={() => {
-                                    rejectKittyPayment(p.id);
-                                    showToast(`Rejected payment from ${m?.full_name}`);
+                                    setCancellingPayment({
+                                      paymentId: p.id,
+                                      memberName: m?.full_name || "Member",
+                                      amountKobo: p.amount_kobo,
+                                      packageName: pkg?.name || "Savings",
+                                      status: p.status,
+                                    });
+                                    setCancelReviewText("");
                                   }}
-                                  className="rounded-md bg-red-50 px-2 py-1 font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                                  className="rounded-md bg-red-50 px-2.5 py-1 font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
                                 >
-                                  Reject
+                                  Cancel
                                 </button>
                               </>
+                            ) : p.status === "success" ? (
+                              <button
+                                onClick={() => {
+                                  setCancellingPayment({
+                                    paymentId: p.id,
+                                    memberName: m?.full_name || "Member",
+                                    amountKobo: p.amount_kobo,
+                                    packageName: pkg?.name || "Savings",
+                                    status: p.status,
+                                  });
+                                  setCancelReviewText("");
+                                }}
+                                className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                              >
+                                Cancel &amp; Reverse
+                              </button>
                             ) : (
-                              <span className="text-stone-400">
-                                {p.status === "failed" ? "Rejected" : "Done"}
-                              </span>
+                              <span className="text-stone-400">Cancelled</span>
                             )}
                           </td>
                         </tr>
@@ -1564,6 +1592,107 @@ export default function AdminPortalPage() {
           )}
         </main>
       </div>
+
+      {/* ADMIN CANCEL PAYMENT + SEND REVIEW MODAL */}
+      {cancellingPayment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-red-700 px-5 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-red-100">
+                  {cancellingPayment.status === "success"
+                    ? "Cancel & Reverse Confirmed Payment"
+                    : "Cancel Payment & Send Review"}
+                </p>
+                <p className="text-sm font-bold">
+                  {cancellingPayment.memberName} ·{" "}
+                  {formatNairaFromKobo(cancellingPayment.amountKobo)}
+                </p>
+              </div>
+              <button
+                onClick={() => setCancellingPayment(null)}
+                className="rounded-lg p-1 text-red-100 hover:bg-red-800 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!cancelReviewText.trim()) return;
+                rejectKittyPayment(cancellingPayment.paymentId, cancelReviewText);
+                showToast(
+                  `Payment cancelled & review sent to ${cancellingPayment.memberName}`
+                );
+                setCancellingPayment(null);
+              }}
+              className="p-5 space-y-4"
+            >
+              {cancellingPayment.status === "success" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  This payment was previously confirmed. Cancelling it will{" "}
+                  <strong>automatically deduct {formatNairaFromKobo(cancellingPayment.amountKobo)}</strong>{" "}
+                  back from {cancellingPayment.memberName}&apos;s savings balance.
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Quick Reasons (Tap to fill)
+                </label>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {[
+                    "No bank alert received — please re-check your transfer.",
+                    "Duplicate receipt uploaded.",
+                    "Amount on receipt does not match amount entered.",
+                    "Unclear receipt screenshot — please upload a clearer image.",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setCancelReviewText(preset)}
+                      className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer text-left"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  Review / Explanation for Member <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={cancelReviewText}
+                  onChange={(e) => setCancelReviewText(e.target.value)}
+                  placeholder="Explain what happened to this payment (the member will see this message on their dashboard)..."
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-red-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancellingPayment(null)}
+                  className="rounded-lg border border-stone-300 px-4 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Keep Payment
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 rounded-lg bg-red-600 py-2.5 text-xs font-bold text-white hover:bg-red-700 cursor-pointer"
+                >
+                  Cancel Payment &amp; Send Review
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ADMIN MARK WITHDRAWAL PAID + OPTIONAL PROOF UPLOAD MODAL */}
       {markingPaidReq && (

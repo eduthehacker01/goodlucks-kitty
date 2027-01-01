@@ -853,10 +853,25 @@ export default function MemberDashboardPage() {
                               </p>
                               <p className="text-[11px] text-stone-400">
                                 {formatDateShort(p.paid_at)} ·{" "}
-                                {p.status === "success" ? "Confirmed" : "Pending"}
+                                {p.status === "success"
+                                  ? "Confirmed"
+                                  : p.status === "failed"
+                                  ? "Cancelled"
+                                  : "Pending"}
                               </p>
+                              {p.status === "failed" && p.notes && (
+                                <p className="mt-0.5 text-[11px] font-medium text-red-600">
+                                  {p.notes}
+                                </p>
+                              )}
                             </div>
-                            <span className="font-bold text-[#083D2C] tabular-nums">
+                            <span
+                              className={`font-bold tabular-nums ${
+                                p.status === "failed"
+                                  ? "text-red-500 line-through"
+                                  : "text-[#083D2C]"
+                              }`}
+                            >
                               +{formatNairaFromKobo(p.amount_kobo)}
                             </span>
                           </div>
@@ -1468,7 +1483,14 @@ export default function MemberDashboardPage() {
                             {formatDateTime(p.paid_at)}
                           </td>
                           <td className="px-5 py-3.5 font-semibold text-stone-900">
-                            {pkg?.name} ({p.units_covered} {pkg?.unitLabel}s)
+                            <p>
+                              {pkg?.name} ({p.units_covered} {pkg?.unitLabel}s)
+                            </p>
+                            {p.status === "failed" && p.notes && (
+                              <p className="mt-0.5 text-[11px] font-medium text-red-600">
+                                {p.notes}
+                              </p>
+                            )}
                           </td>
                           <td className="px-5 py-3.5 font-mono text-stone-500">
                             {p.transaction_ref}
@@ -1481,10 +1503,16 @@ export default function MemberDashboardPage() {
                               className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                 p.status === "success"
                                   ? "bg-emerald-50 text-emerald-700"
+                                  : p.status === "failed"
+                                  ? "bg-red-50 text-red-700"
                                   : "bg-amber-50 text-amber-700"
                               }`}
                             >
-                              {p.status === "success" ? "Confirmed" : "Pending"}
+                              {p.status === "success"
+                                ? "Confirmed"
+                                : p.status === "failed"
+                                ? "Cancelled"
+                                : "Pending"}
                             </span>
                           </td>
                           <td className="px-5 py-3.5 text-right">

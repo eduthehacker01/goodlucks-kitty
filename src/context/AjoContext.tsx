@@ -119,7 +119,7 @@ interface AjoContextValue {
   toggleCardAutosave: (cardId: string) => void;
 
   confirmKittyPayment: (paymentId: string) => void;
-  rejectKittyPayment: (paymentId: string) => void;
+  rejectKittyPayment: (paymentId: string, reviewReason?: string) => void;
   adminLogOfflinePayment: (params: {
     userId: string;
     subscriptionId: string;
@@ -1284,15 +1284,22 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const rejectKittyPayment = useCallback(
-    (paymentId: string) => {
+    (paymentId: string, reviewReason?: string) => {
       if (!currentUser || currentUser.role !== "admin") return;
       const payment = state.kittyPayments.find((p) => p.id === paymentId);
-      if (!payment || payment.status !== "pending") return;
+      if (!payment || payment.status === "failed") return;
+
+      const wasConfirmed = payment.status === "success";
+      const cleanReview = reviewReason?.trim()
+        ? `Admin Review: ${reviewReason.trim()}`
+        : "Admin Review: Payment cancelled — bank alert not confirmed.";
 
       const log = writeAudit({
         actor_id: currentUser.id,
         actor_name: currentUser.full_name,
-        action: "ADMIN_PAYMENT_REJECTED",
+        action: wasConfirmed
+          ? "ADMIN_PAYMENT_REVERSED"
+          : "ADMIN_PAYMENT_CANCELLED",
         entity_type: "kitty_payment",
         entity_id: paymentId,
         amount_kobo: payment.amount_kobo,
@@ -1304,12 +1311,36 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         const supabase = createClient();
         if (supabase) {
           execQuery(
-            "kitty_payments.reject",
+            "kitty_payments.cancel",
             supabase
               .from("kitty_payments")
-              .update({ status: "failed", confirmed_by: currentUser.id })
+              .update({
+                status: "failed",
+                confirmed_by: currentUser.id,
+                notes: cleanReview,
+              })
               .eq("id", paymentId)
           );
+          if (wasConfirmed) {
+            const sub = state.subscriptions.find(
+              (s) => s.id === payment.subscription_id
+            );
+            if (sub) {
+              const nextUnits = Math.max(0, sub.units_paid - payment.units_covered);
+              const nextPaid = Math.max(0, sub.total_paid_kobo - payment.amount_kobo);
+              execQuery(
+                "member_subscriptions.reverse",
+                supabase
+                  .from("member_subscriptions")
+                  .update({
+                    units_paid: nextUnits,
+                    total_paid_kobo: nextPaid,
+                    status: "active",
+                  })
+                  .eq("id", sub.id)
+              );
+            }
+          }
         }
       }
 
@@ -1317,13 +1348,29 @@ export function AjoProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         kittyPayments: prev.kittyPayments.map((p) =>
           p.id === paymentId
-            ? { ...p, status: "failed", confirmed_by: currentUser.id }
+            ? {
+                ...p,
+                status: "failed",
+                confirmed_by: currentUser.id,
+                notes: cleanReview,
+              }
             : p
         ),
+        subscriptions: wasConfirmed
+          ? prev.subscriptions.map((s) => {
+              if (s.id !== payment.subscription_id) return s;
+              return {
+                ...s,
+                units_paid: Math.max(0, s.units_paid - payment.units_covered),
+                total_paid_kobo: Math.max(0, s.total_paid_kobo - payment.amount_kobo),
+                status: "active",
+              };
+            })
+          : prev.subscriptions,
         auditLogs: [log, ...prev.auditLogs],
       }));
     },
-    [currentUser, isLiveSupabase, state.kittyPayments, writeAudit]
+    [currentUser, isLiveSupabase, state.kittyPayments, state.subscriptions, writeAudit]
   );
 
   const adminLogOfflinePayment = useCallback(
