@@ -106,6 +106,13 @@ export default function AdminPortalPage() {
     status: string;
   } | null>(null);
   const [cancelReviewText, setCancelReviewText] = useState("");
+  const [resettingMember, setResettingMember] = useState<{
+    id: string;
+    fullName: string;
+    email: string;
+  } | null>(null);
+  const [memberTempPassword, setMemberTempPassword] = useState("");
+  const [resettingMemberBusy, setResettingMemberBusy] = useState(false);
 
   const [offlineUserId, setOfflineUserId] = useState("");
   const [offlineSubId, setOfflineSubId] = useState("");
@@ -1449,6 +1456,20 @@ export default function AdminPortalPage() {
                               </button>
                             )}
                             <button
+                              type="button"
+                              onClick={() => {
+                                setResettingMember({
+                                  id: u.id,
+                                  fullName: u.full_name,
+                                  email: u.email,
+                                });
+                                setMemberTempPassword("");
+                              }}
+                              className="font-semibold text-stone-700 hover:text-[#083D2C] hover:underline cursor-pointer"
+                            >
+                              Reset Password
+                            </button>
+                            <button
                               onClick={() => {
                                 toggleUserSuspension(u.id);
                                 showToast(`Updated status for ${u.full_name}`);
@@ -1622,6 +1643,97 @@ export default function AdminPortalPage() {
           )}
         </main>
       </div>
+
+      {/* ADMIN RESET MEMBER PASSWORD MODAL */}
+      {resettingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#083D2C] px-5 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#E5C158]">
+                  Reset Member Password
+                </p>
+                <p className="text-sm font-bold">{resettingMember.fullName}</p>
+              </div>
+              <button
+                onClick={() => setResettingMember(null)}
+                className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-900 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (memberTempPassword.length < 6) {
+                  showToast("Password must be at least 6 characters.");
+                  return;
+                }
+                setResettingMemberBusy(true);
+                try {
+                  const res = await fetch("/api/admin/reset-password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      userId: resettingMember.id,
+                      newPassword: memberTempPassword,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    showToast(data.error || "Could not reset password.");
+                  } else {
+                    showToast(
+                      `Password reset for ${resettingMember.fullName}! Send them their new password.`
+                    );
+                    setResettingMember(null);
+                  }
+                } catch {
+                  showToast("Network error resetting password.");
+                } finally {
+                  setResettingMemberBusy(false);
+                }
+              }}
+              className="p-5 space-y-4"
+            >
+              <p className="text-xs text-stone-600">
+                Set a new temporary password for{" "}
+                <strong>{resettingMember.email}</strong> so they can sign in immediately.
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  New Password (min 6 characters)
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={memberTempPassword}
+                  onChange={(e) => setMemberTempPassword(e.target.value)}
+                  placeholder="e.g. Goodluck2027"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono focus:border-[#083D2C] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResettingMember(null)}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resettingMemberBusy}
+                  className="flex-1 rounded-lg bg-[#083D2C] py-2 text-xs font-bold text-white hover:bg-[#063022] disabled:opacity-50 cursor-pointer"
+                >
+                  {resettingMemberBusy ? "Resetting..." : "Set New Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ADMIN CANCEL PAYMENT + SEND REVIEW MODAL */}
       {cancellingPayment && (
