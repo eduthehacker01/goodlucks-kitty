@@ -16,6 +16,7 @@ import {
   Home,
   ImagePlus,
   KeyRound,
+  Layers,
   Loader2,
   LogOut,
   MessageCircle,
@@ -62,7 +63,7 @@ function compressProofImage(file: File): Promise<string> {
   });
 }
 
-type AdminTab = "overview" | "payments" | "withdrawals" | "members" | "ledger" | "security";
+type AdminTab = "overview" | "payments" | "thrift" | "withdrawals" | "members" | "ledger" | "security";
 
 export default function AdminPortalPage() {
   const {
@@ -89,6 +90,10 @@ export default function AdminPortalPage() {
   const [toast, setToast] = useState("");
   const [paymentSearch, setPaymentSearch] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [thriftFilter, setThriftFilter] = useState<
+    "all" | "cash_daily" | "cash_weekly" | "cash_monthly"
+  >("all");
+  const [showEmptyThrift, setShowEmptyThrift] = useState(false);
   const [viewingReceipt, setViewingReceipt] = useState<{
     paymentId: string;
     memberName: string;
@@ -150,6 +155,13 @@ export default function AdminPortalPage() {
     const pendingWithdrawals = (state.withdrawalRequests || []).filter(
       (w) => w.status === "pending"
     );
+    const cashThriftPkgs = KITTY_PACKAGES.filter((p) => p.participantsRequired);
+    const completedThriftGroups = cashThriftPkgs.filter((pkg) => {
+      const count = state.subscriptions.filter(
+        (s) => s.package_id === pkg.id && s.status === "active"
+      ).length;
+      return pkg.participantsRequired ? count >= pkg.participantsRequired : false;
+    }).length;
     return {
       totalCollected: confirmed.reduce((s, p) => s + p.amount_kobo, 0),
       confirmedCount: confirmed.length,
@@ -160,6 +172,7 @@ export default function AdminPortalPage() {
         (s, w) => s + w.amount_kobo,
         0
       ),
+      completedThriftGroups,
       totalMembers: state.users.filter((u) => u.role === "member").length,
       activeSubs: state.subscriptions.filter((s) => s.status === "active").length,
     };
@@ -339,6 +352,15 @@ export default function AdminPortalPage() {
       label: "All Payments",
       icon: Banknote,
       badge: metrics.pendingCount > 0 ? metrics.pendingCount : undefined,
+    },
+    {
+      id: "thrift",
+      label: "Cash Thrift Groups",
+      icon: Layers,
+      badge:
+        metrics.completedThriftGroups > 0
+          ? metrics.completedThriftGroups
+          : undefined,
     },
     {
       id: "withdrawals",
@@ -934,6 +956,299 @@ export default function AdminPortalPage() {
               </div>
             </div>
           )}
+
+          {activeTab === "thrift" && (() => {
+            const allCashPkgs = KITTY_PACKAGES.filter((p) => p.participantsRequired);
+            const filteredCashPkgs = allCashPkgs.filter((pkg) => {
+              if (thriftFilter !== "all" && pkg.category !== thriftFilter) {
+                return false;
+              }
+              if (!showEmptyThrift) {
+                const count = state.subscriptions.filter(
+                  (s) => s.package_id === pkg.id && s.status === "active"
+                ).length;
+                return count > 0;
+              }
+              return true;
+            });
+
+            const totalThriftMembers = allCashPkgs.reduce((sum, pkg) => {
+              return (
+                sum +
+                state.subscriptions.filter(
+                  (s) => s.package_id === pkg.id && s.status === "active"
+                ).length
+              );
+            }, 0);
+
+            const fillingGroups = allCashPkgs.filter((pkg) => {
+              const count = state.subscriptions.filter(
+                (s) => s.package_id === pkg.id && s.status === "active"
+              ).length;
+              return count > 0 && count < (pkg.participantsRequired || 0);
+            }).length;
+
+            return (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <h1 className="text-2xl font-extrabold tracking-tight text-stone-950">
+                      Cash Thrift Groups &amp; Slot Tracker
+                    </h1>
+                    <p className="text-xs text-stone-500">
+                      See at a glance which Daily (10), Weekly (20), and Monthly (12) Cash Thrift groups are full and assign payout slots.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showEmptyThrift}
+                      onChange={(e) => setShowEmptyThrift(e.target.checked)}
+                      className="rounded border-stone-300 text-[#083D2C]"
+                    />
+                    Show empty groups
+                  </label>
+                </div>
+
+                {/* Summary Strip */}
+                <div className="grid divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-stone-500">
+                      Complete &amp; Full Groups
+                    </p>
+                    <p className="mt-1.5 text-2xl font-extrabold text-[#083D2C] tabular-nums">
+                      {metrics.completedThriftGroups}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-400">
+                      100% slots filled — ready to run
+                    </p>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-stone-500">
+                      Groups Still Filling
+                    </p>
+                    <p className="mt-1.5 text-2xl font-extrabold text-amber-700 tabular-nums">
+                      {fillingGroups}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-400">
+                      Waiting for remaining participants
+                    </p>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-stone-500">
+                      Active Cash Thrift Savers
+                    </p>
+                    <p className="mt-1.5 text-2xl font-extrabold text-stone-950 tabular-nums">
+                      {totalThriftMembers}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-400">
+                      Across Daily, Weekly &amp; Monthly plans
+                    </p>
+                  </div>
+                </div>
+
+                {/* Category Filter Tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: "all", label: "All Cash Thrift" },
+                      { id: "cash_daily", label: "Daily (10 People)" },
+                      { id: "cash_weekly", label: "Weekly (20 People)" },
+                      { id: "cash_monthly", label: "Monthly (12 People)" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setThriftFilter(tab.id)}
+                      className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                        thriftFilter === tab.id
+                          ? "bg-[#083D2C] text-white"
+                          : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Group Cards */}
+                {filteredCashPkgs.length === 0 ? (
+                  <div className="rounded-xl border border-stone-200 bg-white p-10 text-center">
+                    <p className="text-sm font-bold text-stone-800">
+                      No active members in this Cash Thrift category yet.
+                    </p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Tick &ldquo;Show empty groups&rdquo; above to view all Cash Thrift tiers.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {filteredCashPkgs.map((pkg) => {
+                      const required = pkg.participantsRequired || 10;
+                      const groupSubs = state.subscriptions
+                        .filter(
+                          (s) => s.package_id === pkg.id && s.status === "active"
+                        )
+                        .sort((a, b) => (a.slot_number || 999) - (b.slot_number || 999));
+                      const joined = groupSubs.length;
+                      const remaining = Math.max(0, required - joined);
+                      const isComplete = joined >= required;
+                      const pct = Math.min(100, Math.round((joined / required) * 100));
+
+                      return (
+                        <div
+                          key={pkg.id}
+                          className={`overflow-hidden rounded-2xl border bg-white ${
+                            isComplete
+                              ? "border-[#083D2C] ring-1 ring-[#083D2C]/20"
+                              : "border-stone-200"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
+                            <div>
+                              <span className="text-[11px] font-semibold text-stone-500">
+                                {pkg.cycleLabel}
+                              </span>
+                              <h2 className="text-base font-extrabold text-stone-950">
+                                {pkg.name}
+                              </h2>
+                            </div>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+                                isComplete
+                                  ? "bg-[#083D2C] text-[#E5C158]"
+                                  : joined > 0
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-stone-100 text-stone-500"
+                              }`}
+                            >
+                              {isComplete
+                                ? `COMPLETE (${joined}/${required}) ✓`
+                                : `${joined}/${required} Joined · ${remaining} ${
+                                    remaining === 1 ? "person" : "people"
+                                  } left`}
+                            </span>
+                          </div>
+
+                          {/* Progress bar */}
+                          <div className="px-5 pt-3">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  isComplete ? "bg-[#083D2C]" : "bg-[#B48A2C]"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Enrolled Members & Slot Assignment */}
+                          {groupSubs.length === 0 ? (
+                            <p className="px-5 py-5 text-xs text-stone-400">
+                              0 of {required} slots taken yet.
+                            </p>
+                          ) : (
+                            <div className="mt-3 overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead className="bg-stone-50 text-stone-500">
+                                  <tr>
+                                    <th className="px-5 py-2.5 font-semibold">
+                                      Payout Slot
+                                    </th>
+                                    <th className="px-5 py-2.5 font-semibold">
+                                      Member
+                                    </th>
+                                    <th className="px-5 py-2.5 font-semibold">
+                                      Total Paid
+                                    </th>
+                                    <th className="px-5 py-2.5 text-right font-semibold">
+                                      Quick Action
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-stone-100">
+                                  {groupSubs.map((s) => {
+                                    const m = state.users.find(
+                                      (u) => u.id === s.user_id
+                                    );
+                                    return (
+                                      <tr key={s.id} className="hover:bg-stone-50/60">
+                                        <td className="px-5 py-3">
+                                          <select
+                                            value={s.slot_number || ""}
+                                            onChange={(e) => {
+                                              const n = Number(e.target.value);
+                                              if (n >= 1) {
+                                                assignSubscriptionSlot(s.id, n);
+                                                showToast(
+                                                  `Assigned ${formatSlotLabel(pkg, n)} to ${m?.full_name || "member"}`
+                                                );
+                                              }
+                                            }}
+                                            className={`rounded-md border px-2 py-1 text-[11px] font-bold ${
+                                              s.slot_number
+                                                ? "border-[#083D2C]/30 bg-emerald-50 text-[#083D2C]"
+                                                : "border-amber-300 bg-amber-50 text-amber-900"
+                                            }`}
+                                          >
+                                            <option value="">Assign Slot...</option>
+                                            {Array.from(
+                                              { length: required },
+                                              (_, i) => i + 1
+                                            ).map((n) => (
+                                              <option key={n} value={n}>
+                                                {formatSlotLabel(pkg, n)}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </td>
+                                        <td className="px-5 py-3">
+                                          <p className="font-semibold text-stone-900">
+                                            {m?.full_name || "Member"}
+                                          </p>
+                                          <p className="text-[11px] text-stone-500">
+                                            {m?.phone} · {m?.email}
+                                          </p>
+                                        </td>
+                                        <td className="px-5 py-3 font-bold text-[#083D2C] tabular-nums">
+                                          {formatNairaFromKobo(s.total_paid_kobo)}
+                                          <span className="block text-[10px] font-normal text-stone-400">
+                                            {s.units_paid} / {pkg.durationUnits}{" "}
+                                            {pkg.unitLabel}s
+                                          </span>
+                                        </td>
+                                        <td className="px-5 py-3 text-right whitespace-nowrap">
+                                          {m?.phone && (
+                                            <a
+                                              href={buildAdminWhatsAppReminderUrl(
+                                                m,
+                                                pkg
+                                              )}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 font-semibold text-[#083D2C] hover:bg-emerald-100"
+                                            >
+                                              <MessageCircle className="h-3.5 w-3.5" />{" "}
+                                              Remind
+                                            </a>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {activeTab === "withdrawals" && (
             <div className="space-y-6">
